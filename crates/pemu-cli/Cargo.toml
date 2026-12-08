@@ -11,6 +11,10 @@ publish.workspace = true
 name = "passportsim"
 path = "src/main.rs"
 
+[features]
+# The Linux confirmation dialog, forwarded to the host layer. Linux release packages enable it.
+gtk = ["pemu-host/gtk"]
+
 [dependencies]
 # `string`: an `Arg` id and a flag name are built from a schema property at run time, which clap
 # accepts only with this feature.

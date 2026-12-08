@@ -1,6 +1,6 @@
 //! Native host: daemon and instance pool, MCP (stdio and streamable HTTP), HTTP and WebSocket,
-//! USB Serial/JTAG endpoints, pty (macOS only), WISP relay, artifacts, boot cache and native asset
-//! overrides. It also holds the host-specific layers every other crate goes through: directory
+//! USB Serial/JTAG endpoints, pty (macOS and Linux), WISP relay, artifacts, boot cache and native
+//! asset overrides. It also holds the host-specific layers every other crate goes through: directory
 //! roles (`paths`) and platform services (`platform`).
 
 pub mod artifacts;

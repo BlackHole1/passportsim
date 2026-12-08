@@ -1,8 +1,8 @@
 //! Wall-clock pacing of a real-time run: the sleep-and-correct loop that keeps guest time near
 //! host time.
 //!
-//! The wait is `std::thread::sleep` on both hosts and never a spin. Since Rust 1.75 the Windows
-//! sleep uses a `CREATE_WAITABLE_TIMER_HIGH_RESOLUTION` timer (about 0.5 ms), so neither host
+//! The wait is `std::thread::sleep` on every native host and never a spin. Since Rust 1.75 the
+//! Windows sleep uses a `CREATE_WAITABLE_TIMER_HIGH_RESOLUTION` timer (about 0.5 ms), so no host
 //! needs `timeBeginPeriod(1)` or a bespoke timer; [`measure_wake_lateness`] is the evidence.
 //! The browser paces with `Atomics.wait` in its Worker instead, because page timers are clamped.
 

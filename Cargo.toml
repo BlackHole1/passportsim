@@ -116,6 +116,10 @@ windows-sys = { version = "0.61.2", features = [
   "Win32_UI_Shell",
   "Win32_UI_WindowsAndMessaging",
 ] }
+# The GTK4 confirmation dialog of pemu-host on Linux: an optional, Linux-only dependency of its
+# feature `gtk`, never built on macOS or Windows. `default-features = false` holds it to the GTK 4.0
+# API, which every supported distribution provides; a later `v4_10` feature would need one.
+gtk4 = { version = "0.11.5", default-features = false }
 
 [profile.release]
 lto = "fat"

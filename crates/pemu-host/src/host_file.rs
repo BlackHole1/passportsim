@@ -71,7 +71,7 @@ mod tests {
         assert_eq!(read_regular(&dir, 16), Err(Refused), "a directory");
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     #[test]
     fn a_symlink_at_the_checked_path_and_a_fifo_are_refused_without_blocking() {
         let dir = temp("nofollow");
@@ -83,11 +83,11 @@ mod tests {
             "not canonical"
         );
         let fifo = dir.join("pipe.bin");
-        crate::platform::macos::make_fifo(&fifo).expect("mkfifo");
+        crate::platform::unix::make_fifo(&fifo).expect("mkfifo");
         assert_eq!(read_regular(&fifo, 16), Err(Refused));
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     #[test]
     fn a_path_swapped_after_the_check_is_refused() {
         let dir = temp("swap");

@@ -3,10 +3,11 @@
 //! create and check, the confirmation dialog, interactive-console detection, serial enumeration
 //! without opening, crash-report opt-out, detached daemon spawn and the machine-thread class.
 //!
-//! [`host`] returns [`macos::MacOs`] on macOS, `windows::Windows` on Windows, and on any other
-//! host a value that refuses every call with [`PlatformError::Unsupported`]. Tests take
-//! [`fake::FakeHost`] instead, which is why every service is a trait. `windows-sys` is used only
-//! from `platform::windows` and `paths`.
+//! [`host`] returns [`macos::MacOs`] on macOS, `linux::Linux` on Linux, `windows::Windows` on
+//! Windows, and on any other host a value that refuses every call with
+//! [`PlatformError::Unsupported`]. The services every POSIX host shares live in [`unix`]. Tests
+//! take [`fake::FakeHost`] instead, which is why every service is a trait. `windows-sys` is used
+//! only from `platform::windows` and `paths`.
 
 use std::fmt;
 use std::fs::File;
@@ -16,12 +17,18 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub mod fake;
+#[cfg(target_os = "linux")]
+pub mod linux;
 #[cfg(target_os = "macos")]
 pub mod macos;
 // Serial enumeration without opening a port. Its own module doc carries the rule; an outer doc
 // line here would be resolved in this module's scope and break its links.
 #[cfg(feature = "device")]
 pub mod serial;
+// The services macOS and Linux share: owner-only mode bits, the detached spawn, the shutdown
+// signals and console detection.
+#[cfg(unix)]
+pub mod unix;
 #[cfg(windows)]
 pub mod windows;
 
@@ -113,8 +120,8 @@ impl std::error::Error for PlatformError {
 /// only when the opened file is the regular file `expected` (its prior `symlink_metadata`)
 /// described, so a path swapped between the check and the open is refused:
 ///
-/// - macOS: `O_NOFOLLOW | O_NONBLOCK` (a FIFO does not block the open), then the handle's
-///   `(dev, ino)` must equal `expected`'s and be a regular file;
+/// - macOS and Linux: `O_NOFOLLOW | O_NONBLOCK` (a FIFO does not block the open), then the
+///   handle's `(dev, ino)` must equal `expected`'s and be a regular file;
 /// - Windows: `FILE_FLAG_OPEN_REPARSE_POINT`, so a link is opened as itself, then the handle must
 ///   be a regular file of `expected`'s length. Symlinks and junctions are refused; a swap for
 ///   another regular file of the same length is not caught, since stable std exposes no file
@@ -127,11 +134,11 @@ pub fn open_regular_no_follow(path: &Path, expected: &std::fs::Metadata) -> io::
     if !expected.file_type().is_file() {
         return Err(refused());
     }
-    #[cfg(target_os = "macos")]
-    let file = macos::open_read_no_follow(path, expected)?;
+    #[cfg(unix)]
+    let file = unix::open_read_no_follow(path, expected)?;
     #[cfg(windows)]
     let file = windows::open_read_no_follow(path, expected)?;
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(unix, windows)))]
     let file = File::open(path)?;
     let opened = file.metadata()?;
     if !opened.file_type().is_file() || opened.len() != expected.len() {
@@ -140,8 +147,8 @@ pub fn open_regular_no_follow(path: &Path, expected: &std::fs::Metadata) -> io::
     Ok(file)
 }
 
-/// Connects to a loopback `addr` within `timeout`, with a closed port refused at once on both
-/// hosts. Windows retransmits the SYN after the reset for about 2 s, which would report a refusal
+/// Connects to a loopback `addr` within `timeout`, with a closed port refused at once on every
+/// Unix. Windows retransmits the SYN after the reset for about 2 s, which would report a refusal
 /// as a timeout, so its arm turns SYN retransmission off first (`windows::net`).
 pub fn connect_loopback(
     addr: &std::net::SocketAddr,
@@ -171,8 +178,9 @@ pub fn listen_loopback(addr: &std::net::SocketAddr) -> io::Result<std::net::TcpL
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
-const UNSUPPORTED_HOST: &str = "the platform services are defined for macOS and Windows only";
+#[cfg(not(any(unix, windows)))]
+const UNSUPPORTED_HOST: &str =
+    "the platform services are defined for macOS, Linux and Windows only";
 
 /// A fresh, unique directory under the host temporary directory, for a test that needs real files.
 /// Deliberately not a directory role: a `cfg(test)` build must never reach a real role directory.
@@ -190,11 +198,11 @@ pub(crate) fn scratch_dir(name: &str) -> PathBuf {
 ///
 /// | Host | Creation | Read check |
 /// |---|---|---|
-/// | macOS | files 0600 through `OpenOptionsExt::mode`, directories 0700 through `DirBuilderExt::mode` | owner uid equals the current uid and `mode & 0o077 == 0` |
+/// | macOS, Linux | files 0600 through `OpenOptionsExt::mode`, directories 0700 through `DirBuilderExt::mode` | owner uid equals the current uid and `mode & 0o077 == 0` |
 /// | Windows | a protected DACL with inheritance disabled granting the current user SID and SYSTEM, applied at creation | `GetNamedSecurityInfoW`: no ACE other than the current user and SYSTEM, and inheritance disabled |
 ///
 /// On Windows, Administrators and holders of `SeBackupPrivilege` can still read the file, the same
-/// class of exposure as root on macOS.
+/// class of exposure as root on macOS and Linux.
 pub trait OwnerOnly: Send + Sync {
     /// Creates `path` as an owner-only directory. An existing one that passes
     /// [`OwnerOnly::check`] is fine; a widened one refuses.
@@ -222,7 +230,7 @@ pub trait OwnerOnly: Send + Sync {
 ///
 /// | Host | Detachment |
 /// |---|---|
-/// | macOS | a new session: `setsid` in `pre_exec` |
+/// | macOS, Linux | a new session: `setsid` in `pre_exec` |
 /// | Windows | `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP`, one attempt with `CREATE_BREAKAWAY_FROM_JOB` and a retry without it, never a service; a raw `CreateProcessW` whose `PROC_THREAD_ATTRIBUTE_HANDLE_LIST` names the three null-device handles and nothing else |
 ///
 /// All three stdio handles go to the null device and the daemon inherits no other handle, so it
@@ -295,9 +303,9 @@ impl DetachedChild {
 /// A shutdown signal, named host-neutrally so a caller can log which one arrived.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShutdownSignal {
-    /// `SIGINT` on macOS, `CTRL_C_EVENT` on Windows: the interrupt a person types.
+    /// `SIGINT` on macOS and Linux, `CTRL_C_EVENT` on Windows: the interrupt a person types.
     Interrupt,
-    /// `SIGTERM` on macOS. Windows has none, so `POST /v1/shutdown` is the portable path.
+    /// `SIGTERM` on macOS and Linux. Windows has none, so `POST /v1/shutdown` is the portable path.
     Terminate,
     Break,
     /// `CTRL_CLOSE_EVENT` on Windows: the console window was closed.
@@ -332,7 +340,7 @@ impl ShutdownFlag {
 }
 
 /// The signal and shutdown paths. A foreground `serve` stops on its host's signals; the daemon
-/// stops over `POST /v1/shutdown`, the path both hosts share (Windows has no `SIGTERM` or `kill`).
+/// stops over `POST /v1/shutdown`, the path every host shares (Windows has no `SIGTERM` or `kill`).
 pub trait Signals: Send + Sync {
     fn shutdown_signals(&self) -> &'static [ShutdownSignal];
 
@@ -345,7 +353,7 @@ pub trait Signals: Send + Sync {
 ///
 /// | Host | Test |
 /// |---|---|
-/// | macOS | the process has a controlling tty and is in its foreground process group |
+/// | macOS, Linux | the process has a controlling tty and is in its foreground process group |
 /// | Windows | `GetConsoleMode` succeeds on both `CONIN$` and `CONOUT$` |
 ///
 /// A heuristic: a wrapper that allocates a pseudo-terminal (`script`, node-pty, a ConPTY host)
@@ -357,8 +365,8 @@ pub trait Console: Send + Sync {
 /// Whether the confirmation dialog can be raised at all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DialogAvailability {
-    /// An interactive desktop exists: a window-server session on macOS, a session other than
-    /// service session 0 on Windows.
+    /// An interactive desktop exists: a window-server session on macOS, a Wayland or X11 display
+    /// on Linux, a session other than service session 0 on Windows.
     Available,
     /// No dialog can be raised; the command falls through to the next confirmation path or fails,
     /// never proceeding unconfirmed.
@@ -383,6 +391,21 @@ pub trait Dialog: Send + Sync {
     /// Raises the dialog and blocks until the person answers. `title` and `body` are already
     /// redacted.
     fn ask(&self, title: &str, body: &str) -> Result<Confirmation, PlatformError>;
+}
+
+/// Raises a dialog only when an interactive desktop exists, else refuses with the availability
+/// reason as [`PlatformError::Unsupported`], so callers fall through to the next confirmation path.
+/// The decision is a parameter so a test can gate out a panicking dialog raiser on a host that has
+/// a desktop. macOS and Linux use it; Windows checks session 0 inside its own dialog call.
+#[cfg(unix)]
+pub(crate) fn gated_on_availability(
+    availability: DialogAvailability,
+    raise: impl FnOnce() -> Result<Confirmation, PlatformError>,
+) -> Result<Confirmation, PlatformError> {
+    match availability {
+        DialogAvailability::Available => raise(),
+        DialogAvailability::Unavailable(why) => Err(PlatformError::Unsupported(why)),
+    }
 }
 
 /// What the crash-report opt-out did on this host.
@@ -479,6 +502,7 @@ impl QosClass {
 /// |---|---|---|
 /// | macOS | `pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)` | `qos_class_self()` |
 /// | Windows | HighQoS: power throttling off (`SetThreadInformation`) | the throttling state |
+/// | Linux | nothing (a no-op: there is no QoS class) | [`QosClass::None`] |
 /// | any other | nothing (a no-op) | [`QosClass::None`] |
 ///
 /// The read-back is the class granted, not the core used: `taskpolicy -b` or `-c utility` clamps a
@@ -498,8 +522,8 @@ pub trait Host: Send + Sync {
     fn dialog(&self) -> &dyn Dialog;
     fn crash_reports(&self) -> &dyn CrashReports;
     fn thread_qos(&self) -> &dyn ThreadQos;
-    /// The OS name and version for `doctor` (`macOS 27.2`, `Windows 10.0.26200`). The default
-    /// is the honest answer for a host without an arm.
+    /// The OS name and version for `doctor` (`macOS 27.2`, `Arch Linux`,
+    /// `Windows 10.0.26200`). The default is the honest answer for a host without an arm.
     fn os_version(&self) -> Result<String, PlatformError> {
         Err(PlatformError::not_implemented_yet(
             "the OS version on this host",
@@ -514,28 +538,33 @@ pub fn host() -> &'static dyn Host {
     {
         &macos::MacOs
     }
+    #[cfg(target_os = "linux")]
+    {
+        &linux::Linux
+    }
     #[cfg(windows)]
     {
         &windows::Windows
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(unix, windows)))]
     {
         &UnsupportedHost
     }
 }
 
-/// Whether `path` (followed) belongs to the user running this process: owner uid on macOS; on
-/// Windows the owner SID is the token's user or default owner. Any other host answers `false`.
+/// Whether `path` (followed) belongs to the user running this process: owner uid on macOS and
+/// Linux; on Windows the owner SID is the token's user or default owner. Any other host answers
+/// `false`.
 pub fn owned_by_current_user(path: &Path) -> bool {
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
-        macos::owned_by_current_user(path)
+        unix::owned_by_current_user(path)
     }
     #[cfg(windows)]
     {
         windows::acl::owned_by_current_user(path)
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(unix, windows)))]
     {
         let _ = path;
         false
@@ -589,12 +618,12 @@ pub fn qos_report(answer: Result<QosClass, PlatformError>) -> &'static str {
     }
 }
 
-/// The services of a host that is neither macOS nor Windows: every call refuses, so `cargo check`
-/// there reports one honest error instead of failing to compile.
-#[cfg(not(any(target_os = "macos", windows)))]
+/// The services of a host that is none of macOS, Linux or Windows: every call refuses, so `cargo
+/// check` there reports one honest error instead of failing to compile.
+#[cfg(not(any(unix, windows)))]
 struct UnsupportedHost;
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl Host for UnsupportedHost {
     fn owner_only(&self) -> &dyn OwnerOnly {
         self
@@ -627,7 +656,7 @@ impl Host for UnsupportedHost {
 
 /// A host without QoS classes: the request is a no-op and reads [`QosClass::None`], since a machine
 /// thread must still run.
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl ThreadQos for UnsupportedHost {
     fn request_interactive(&self) -> Result<QosClass, PlatformError> {
         Ok(QosClass::None)
@@ -638,14 +667,14 @@ impl ThreadQos for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl DaemonSpawn for UnsupportedHost {
     fn spawn_detached(&self, _command: &mut Command) -> Result<DetachedChild, PlatformError> {
         Err(PlatformError::Unsupported(UNSUPPORTED_HOST))
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl Signals for UnsupportedHost {
     fn shutdown_signals(&self) -> &'static [ShutdownSignal] {
         &[]
@@ -656,7 +685,7 @@ impl Signals for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl Console for UnsupportedHost {
     /// Never interactive: without console detection no one-time code may be printed.
     fn is_interactive(&self) -> bool {
@@ -664,7 +693,7 @@ impl Console for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl Dialog for UnsupportedHost {
     fn availability(&self) -> DialogAvailability {
         DialogAvailability::Unavailable(UNSUPPORTED_HOST)
@@ -675,14 +704,14 @@ impl Dialog for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl CrashReports for UnsupportedHost {
     fn opt_out(&self) -> Result<CrashReportOptOut, PlatformError> {
         Err(PlatformError::Unsupported(UNSUPPORTED_HOST))
     }
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(unix, windows)))]
 impl OwnerOnly for UnsupportedHost {
     fn create_dir(&self, _path: &Path) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(UNSUPPORTED_HOST))

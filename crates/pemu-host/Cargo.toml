@@ -18,6 +18,10 @@ bundled-rom = ["pemu-loader/bundled-rom"]
 # `--features device` gives the whole group. On Windows it enables the SetupAPI feature of
 # `windows-sys`, allowed only behind this feature (`cargo xtask layering` checks it).
 device = ["pemu-planner/device", "windows-sys/Win32_Devices_DeviceAndDriverInstallation"]
+# The GTK4 confirmation dialog on Linux. Without it this build has no dialog and confirmation
+# falls back to the terminal's one-time code; Linux release packages enable it and declare
+# libgtk-4 as a runtime dependency. On macOS and Windows the feature builds nothing.
+gtk = ["dep:gtk4"]
 
 [dependencies]
 pemu-api.workspace = true
@@ -42,6 +46,10 @@ getrandom.workspace = true
 [target.'cfg(windows)'.dependencies]
 # `SHGetKnownFolderPath` for the directory roles and the Win32 calls of `platform::windows`.
 windows-sys.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Only through feature `gtk`; `platform::linux` is the one module that names it.
+gtk4 = { workspace = true, optional = true }
 
 [build-dependencies]
 # `build.rs` hashes the core sources into the boot-cache build id with the run time's SHA-256.

@@ -247,7 +247,7 @@ mod tests {
     }
 
     /// Unix only because the test creates a symbolic link; the canonical-path check it covers
-    /// holds on both hosts.
+    /// holds on every native host.
     #[cfg(unix)]
     #[test]
     fn a_symlinked_part_that_leaves_the_directory_is_refused() {

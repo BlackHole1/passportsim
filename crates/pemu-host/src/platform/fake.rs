@@ -4,7 +4,7 @@
 //!
 //! The filesystem is not faked: [`FakeOwnerOnly::create_file`] creates a real file without the
 //! owner-only protection and records the call. A fake proves the caller asked and handled a
-//! refusal; that the protection is real is tested against `macos::MacOs`.
+//! refusal; that the protection is real is tested against `unix::Posix`.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -117,7 +117,7 @@ impl OwnerOnly for FakeOwnerOnly {
 }
 
 /// The detached-spawn service: it records the command line and really spawns it, stdio to the null
-/// device, with no detachment (a fake cannot prove a child outlives its parent; `macos::MacOs`
+/// device, with no detachment (a fake cannot prove a child outlives its parent; `unix::Posix`
 /// tests that).
 #[derive(Debug, Default)]
 pub struct FakeDaemonSpawn {

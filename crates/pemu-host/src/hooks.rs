@@ -678,12 +678,12 @@ mod tests {
     }
 
     /// Made with `mkfifo(3)` in process, never a spawned `mkfifo`.
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     #[test]
     fn a_fifo_named_like_a_scenario_is_refused_without_blocking() {
         let root = temp("fifo");
         let fifo = root.join("pipe.yaml");
-        crate::platform::macos::make_fifo(&fifo).expect("mkfifo");
+        crate::platform::unix::make_fifo(&fifo).expect("mkfifo");
         let reader = ScenarioRoot::new(None, vec![root.clone()]);
         assert!(reader.read_text(&fifo.to_string_lossy()).is_err());
         std::fs::remove_dir_all(&root).ok();
@@ -713,7 +713,7 @@ mod tests {
         std::fs::remove_dir_all(dir.parent().expect("temp")).ok();
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     #[test]
     fn scenario_files_are_read_only_under_the_roots_and_links_do_not_escape() {
         let root = temp("roots");

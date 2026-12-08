@@ -161,13 +161,13 @@ mod tests {
         assert_eq!(root.read("inside.wav").expect("inside").samples, [1, -2, 3]);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     #[test]
     fn a_directory_or_a_fifo_is_not_a_regular_file() {
         let (_, root) = layout("nonregular");
         assert_eq!(root.read("sub"), Err(MicFileError::Unreadable));
         let fifo = root.dir().join("pipe.wav");
-        crate::platform::macos::make_fifo(&fifo).expect("mkfifo");
+        crate::platform::unix::make_fifo(&fifo).expect("mkfifo");
         // Opening a FIFO would block until a writer appears, so it must be refused on metadata.
         assert_eq!(root.read("pipe.wav"), Err(MicFileError::Unreadable));
     }
