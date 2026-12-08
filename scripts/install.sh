@@ -172,7 +172,7 @@ main() {
     "$dest/passportsim" --version || fail "the installed binary did not run: $dest/passportsim --version"
 
     if [ "$os" = "Linux" ]; then
-        say "the browser-login confirmation dialog needs libgtk-4 (Arch \`gtk4\`, Debian and Ubuntu \`libgtk-4-1\`); without it a flash asks for the terminal one-time code"
+        say "the flash confirmation dialog needs libgtk-4 (Arch \`gtk4\`, Debian and Ubuntu \`libgtk-4-1\`); without it a flash asks for the terminal one-time code"
     fi
 
     case ":$PATH:" in
