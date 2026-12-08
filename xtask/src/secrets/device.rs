@@ -14,16 +14,16 @@
 //! The guard runs on whichever host holds `$ROOT/device/`, so every path comes from the
 //! directory roles of the running host (`hostdirs.rs`):
 //!
-//! | Path | macOS | Windows |
-//! |---|---|---|
-//! | hash file | `~/.config/passportsim/secrets-check.toml` | `%APPDATA%\passportsim\secrets-check.toml` |
-//! | `$ROOT` (no config key) | `~/Library/Application Support/passportsim` | `%LOCALAPPDATA%\passportsim\data` |
-//! | backups | `~/esp/passport-backups` | `%USERPROFILE%\esp\passport-backups` |
+//! | Path | macOS | Windows | Linux |
+//! |---|---|---|---|
+//! | hash file | `~/.config/passportsim/secrets-check.toml` | `%APPDATA%\passportsim\secrets-check.toml` | `$XDG_CONFIG_HOME/passportsim/secrets-check.toml` |
+//! | `$ROOT` (no config key) | `~/Library/Application Support/passportsim` | `%LOCALAPPDATA%\passportsim\data` | `$XDG_DATA_HOME/passportsim` |
+//! | backups | `~/esp/passport-backups` | `%USERPROFILE%\esp\passport-backups` | `~/esp/passport-backups` |
 //!
 //! `$ROOT` is `[paths] data_root` of the config directory's `config.toml` when that key is set.
 //! The Windows folders are the known folders (`FOLDERID_RoamingAppData`,
 //! `FOLDERID_LocalAppData`, `FOLDERID_Profile`), never the environment variables of the same
-//! name.
+//! name; a Linux XDG variable is honored when it holds an absolute path.
 
 use std::fmt::Write as _;
 use std::fs::File;

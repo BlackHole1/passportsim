@@ -4,7 +4,9 @@
 
 use std::path::PathBuf;
 
-use crate::hostdirs::{Base, HostDirs, KnownFolders, Overrides, Role, data_root_of, host_base};
+use crate::hostdirs::{
+    Base, HostDirs, KnownFolders, Overrides, Role, XdgDirs, data_root_of, host_base,
+};
 use crate::secrets::device::Env;
 
 fn path(segments: &[&str]) -> PathBuf {
@@ -25,6 +27,19 @@ fn mac(overrides: Overrides) -> HostDirs {
 
 fn win(overrides: Overrides) -> HostDirs {
     HostDirs::new(Ok(Base::Windows(folders())), overrides)
+}
+
+/// A Linux home with the XDG variables unset, so every base takes its default.
+fn linux(overrides: Overrides) -> HostDirs {
+    HostDirs::new(
+        Ok(Base::Linux(XdgDirs::resolve(
+            PathBuf::from("/home/u"),
+            None,
+            None,
+            None,
+        ))),
+        overrides,
+    )
 }
 
 fn table(dirs: &HostDirs) -> Vec<(Role, PathBuf)> {
@@ -79,7 +94,52 @@ fn the_windows_column_is_pinned() {
 }
 
 #[test]
-fn the_overrides_are_pinned_on_both_columns() {
+fn the_linux_column_is_pinned() {
+    let home = "/home/u";
+    assert_eq!(
+        table(&linux(Overrides::default())),
+        vec![
+            (Role::Home, path(&[home])),
+            (Role::Config, path(&[home, ".config", "passportsim"])),
+            (
+                Role::DataRoot,
+                path(&[home, ".local", "share", "passportsim"])
+            ),
+            (Role::Cache, path(&[home, ".cache", "passportsim"])),
+            (Role::Runtime, path(&[home, ".passportsim"])),
+            (Role::Logs, path(&[home, ".passportsim", "logs"])),
+            (
+                Role::Artifacts,
+                path(&[home, ".local", "share", "passportsim", "artifacts"])
+            ),
+        ]
+    );
+    // An absolute XDG value wins; a relative one is invalid and ignored.
+    let moved = HostDirs::new(
+        Ok(Base::Linux(XdgDirs::resolve(
+            PathBuf::from(home),
+            Some(std::ffi::OsStr::new("/etc/xdg")),
+            Some(std::ffi::OsStr::new("relative/share")),
+            Some(std::ffi::OsStr::new("/var/cache")),
+        ))),
+        Overrides::default(),
+    );
+    assert_eq!(
+        moved.role(Role::Config),
+        Ok(path(&["/etc/xdg", "passportsim"]))
+    );
+    assert_eq!(
+        moved.role(Role::DataRoot),
+        Ok(path(&[home, ".local", "share", "passportsim"]))
+    );
+    assert_eq!(
+        moved.role(Role::Cache),
+        Ok(path(&["/var/cache", "passportsim"]))
+    );
+}
+
+#[test]
+fn the_overrides_are_pinned_on_every_column() {
     let relocated = Overrides {
         home: Some("/srv/emu".to_string()),
         ..Overrides::default()
@@ -94,7 +154,8 @@ fn the_overrides_are_pinned_on_both_columns() {
         (Role::Artifacts, path(&["/srv/emu", "data", "artifacts"])),
     ];
     assert_eq!(table(&mac(relocated.clone())), expected);
-    assert_eq!(table(&win(relocated)), expected);
+    assert_eq!(table(&win(relocated.clone())), expected);
+    assert_eq!(table(&linux(relocated)), expected);
 
     let narrow = Overrides {
         config_dir: Some("~/cfg".to_string()),
@@ -144,6 +205,15 @@ fn the_tooling_data_root_is_pinned() {
     assert_eq!(
         data_root_of(&w, config),
         Ok(path(&[r"C:\Users\u", "corpus-root"]))
+    );
+    let l = linux(Overrides::default());
+    assert_eq!(
+        data_root_of(&l, None),
+        Ok(path(&["/home/u", ".local", "share", "passportsim"]))
+    );
+    assert_eq!(
+        data_root_of(&l, config),
+        Ok(path(&["/home/u", "corpus-root"]))
     );
     let claimed = mac(Overrides {
         data_root: Some("/data/pemu".to_string()),
@@ -209,6 +279,23 @@ fn the_secrets_guard_paths_are_pinned() {
         env.backups_dir,
         path(&[r"Z:\nonexistent-pemu-pin\u", "esp", "passport-backups"])
     );
+
+    let env = Env::from_base(&Base::Linux(XdgDirs::resolve(
+        PathBuf::from("/nonexistent-pemu-pin/u"),
+        None,
+        None,
+        None,
+    )))
+    .expect("Linux env");
+    assert_eq!(
+        env.hash_file,
+        path(&[home, ".config", "passportsim", "secrets-check.toml"])
+    );
+    assert_eq!(
+        env.device_dir,
+        path(&[home, ".local", "share", "passportsim", "device"])
+    );
+    assert_eq!(env.backups_dir, path(&[home, "esp", "passport-backups"]));
 }
 
 /// A test build resolves no real directory and reads no override.

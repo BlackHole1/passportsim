@@ -71,6 +71,11 @@ pub(super) fn contention(load: Option<f64>) -> Option<f64> {
 ///
 /// It is run context, not a fingerprint: a number, never a name or a path.
 pub(crate) fn load_average() -> Option<f64> {
+    if cfg!(target_os = "linux") {
+        // `/proc/loadavg`: the three averages then the scheduler's counts.
+        let text = std::fs::read_to_string("/proc/loadavg").ok()?;
+        return text.split_whitespace().next()?.parse().ok();
+    }
     let out = Command::new("sysctl")
         .args(["-n", "vm.loadavg"])
         .output()
@@ -87,9 +92,21 @@ pub(crate) fn load_average() -> Option<f64> {
         .ok()
 }
 
-/// CPU model string: `sysctl -n machdep.cpu.brand_string` on macOS, `PROCESSOR_IDENTIFIER` on
-/// Windows, `unknown` otherwise. `xtask bench-k` records the same string.
+/// CPU model string: `sysctl -n machdep.cpu.brand_string` on macOS, the first `model name` line
+/// of `/proc/cpuinfo` on Linux, `PROCESSOR_IDENTIFIER` on Windows, `unknown` otherwise.
+/// `xtask bench-k` records the same string.
 pub(crate) fn cpu_model() -> String {
+    if cfg!(target_os = "linux")
+        && let Ok(text) = std::fs::read_to_string("/proc/cpuinfo")
+        && let Some(model) = text
+            .lines()
+            .find_map(|line| line.strip_prefix("model name"))
+            .and_then(|rest| rest.split_once(':'))
+            .map(|(_, model)| model.trim())
+        && !model.is_empty()
+    {
+        return model.to_string();
+    }
     if cfg!(target_os = "macos")
         && let Ok(out) = Command::new("sysctl")
             .args(["-n", "machdep.cpu.brand_string"])

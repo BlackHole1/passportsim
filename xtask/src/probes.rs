@@ -280,19 +280,9 @@ fn read_manifest(root: &Path) -> Result<Manifest, String> {
 /// directory: a build somewhere else produces different hashes, which would make `--check`
 /// useless.
 fn output_dirs() -> Result<(PathBuf, PathBuf), String> {
-    let home = crate::hostdirs::home()?;
-    let config = match std::fs::read_to_string(home.join(crate::hostdirs::CONFIG_FILE)) {
-        Ok(text) => Some(text),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) => {
-            return Err(format!(
-                "cannot read ~/{}: {}",
-                crate::hostdirs::CONFIG_FILE,
-                err.kind()
-            ));
-        }
-    };
-    let images = crate::hostdirs::data_root(&home, config.as_deref())?.join("corpus/probes");
+    let dirs = crate::hostdirs::HostDirs::from_process();
+    let config = crate::hostdirs::read_config(&dirs)?;
+    let images = crate::hostdirs::data_root_of(&dirs, config.as_deref())?.join("corpus/probes");
     let builds = images.join("build");
     Ok((builds, images))
 }

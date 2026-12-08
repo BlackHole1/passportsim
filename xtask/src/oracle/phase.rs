@@ -69,22 +69,13 @@ fn our_record(data_root: &Path, id: &str) -> PathBuf {
     data_root.join(PHASE_DIR).join(format!("{id}.boot.pemu"))
 }
 
-/// The data root the way `oracle consoles` resolves it: `~/.config/passportsim/config.toml`
-/// when present, else the default.
+/// The data root the way `oracle consoles` resolves it: `config.toml` of the config role when it
+/// sets `[paths] data_root`, else the host's data-root role.
 fn data_root() -> Result<(PathBuf, PathBuf), String> {
     let home = crate::hostdirs::home()?;
-    let config = match fs::read_to_string(home.join(crate::hostdirs::CONFIG_FILE)) {
-        Ok(text) => Some(text),
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-        Err(err) => {
-            return Err(format!(
-                "cannot read ~/{}: {}",
-                crate::hostdirs::CONFIG_FILE,
-                err.kind()
-            ));
-        }
-    };
-    let root = crate::hostdirs::data_root(&home, config.as_deref())?;
+    let dirs = crate::hostdirs::HostDirs::from_process();
+    let config = crate::hostdirs::read_config(&dirs)?;
+    let root = crate::hostdirs::data_root_of(&dirs, config.as_deref())?;
     Ok((home, root))
 }
 
@@ -151,9 +142,9 @@ fn subject(data_root: &Path, (id, bin, app): (&str, &str, &str)) -> Result<Subje
 pub(crate) fn boot_trace(flags: &[(String, String)]) -> Result<(), String> {
     refuse_off_macos()?;
     let (home, root) = data_root()?;
-    let manifest = fs::read_to_string(home.join(crate::ci::corpus::CORPUS_FILE)).map_err(|_| {
+    let manifest = fs::read_to_string(crate::ci::corpus::map_path()?).map_err(|_| {
         format!(
-            "~/{} not found; the image paths come from it",
+            "{} not found in the config role; the image paths come from it",
             crate::ci::corpus::CORPUS_FILE
         )
     })?;

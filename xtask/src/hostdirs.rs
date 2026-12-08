@@ -1,8 +1,9 @@
 //! Host directory roles of the tooling (`docs/ARCHITECTURE.md`, Host surfaces).
 //!
-//! The role table, the Windows known folders, the `PASSPORTSIM_*` overrides and tilde expansion
-//! are `pemu_host::paths`, the resolver the daemon uses, so the receipt store and the daemon
-//! cannot look at different roots. What is added here is tooling-only:
+//! The role table, the Windows known folders, the Linux XDG base directories, the
+//! `PASSPORTSIM_*` overrides and tilde expansion are `pemu_host::paths`, the resolver the daemon
+//! uses, so the receipt store and the daemon cannot look at different roots. What is added here
+//! is tooling-only:
 //!
 //! - the `[paths] data_root` key of `config.toml`, which sits below the overrides;
 //! - the receipts directory below that data root;
@@ -15,18 +16,22 @@
 //! directory from the host base only, and refuse when a `PASSPORTSIM_*` variable is set unless
 //! `--root` is given. That refusal lives in `secrets/device.rs`.
 
-use std::path::{Path, PathBuf};
+#[cfg(test)]
+use std::path::Path;
+use std::path::PathBuf;
 
 #[cfg(test)]
 pub use pemu_host::paths::KnownFolders;
+#[cfg(test)]
+pub use pemu_host::paths::XdgDirs;
 pub use pemu_host::paths::expand_tilde as expand_home;
 pub use pemu_host::paths::{Base, DATA_ROOT_ENV, Overrides, Role};
 use pemu_host::paths::{Env, HostPaths, PathError};
 
-/// Data root below `HOME` on macOS when `config.toml` sets none.
+/// Data root below `HOME` on macOS when `config.toml` sets none. Only the tests resolve a bare
+/// macOS home; the tooling resolves roles through [`HostDirs`].
+#[cfg(test)]
 pub const DEFAULT_DATA_ROOT: &str = "Library/Application Support/passportsim";
-/// Local configuration file below `HOME`, as it is written in messages.
-pub const CONFIG_FILE: &str = ".config/passportsim/config.toml";
 /// Name of the configuration file inside the config role.
 const CONFIG_FILE_NAME: &str = "config.toml";
 /// Receipts below the data root.
@@ -102,6 +107,12 @@ pub fn home() -> Result<PathBuf, String> {
     HostDirs::from_process().home()
 }
 
+/// The file `name` of the config role of this host: `config.toml`, `corpus.toml`,
+/// `secrets-check.toml`.
+pub fn config_file(name: &str) -> Result<PathBuf, String> {
+    Ok(HostDirs::from_process().config()?.join(name))
+}
+
 /// The `[paths] data_root` key of the config text, still unexpanded, or `None` when the file is
 /// absent or silent about it.
 fn config_data_root(config: Option<&str>) -> Result<Option<String>, String> {
@@ -123,7 +134,10 @@ fn config_data_root(config: Option<&str>) -> Result<Option<String>, String> {
 /// The data root below one macOS `home`: `[paths] data_root` of the config text (a leading `~/`
 /// or `~\` expanded against `home`), or [`DEFAULT_DATA_ROOT`].
 ///
-/// It resolves the macOS column only; a caller with a [`HostDirs`] calls [`data_root_of`].
+/// It resolves the macOS column only, for a test with a bare home; every caller with a
+/// [`HostDirs`] calls [`data_root_of`], which resolves the host column (including the Linux XDG
+/// data directory).
+#[cfg(test)]
 pub fn data_root(home: &Path, config: Option<&str>) -> Result<PathBuf, String> {
     let dirs = HostDirs::new(Ok(Base::Home(home.to_path_buf())), Overrides::default());
     data_root_of(&dirs, config)

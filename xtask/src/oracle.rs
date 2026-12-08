@@ -406,25 +406,15 @@ fn consoles(root: &Path, flags: &[(String, String)]) -> Result<(), String> {
                     .collect::<Vec<_>>()
             });
             let home = crate::hostdirs::home()?;
-            let config = match fs::read_to_string(home.join(crate::hostdirs::CONFIG_FILE)) {
-                Ok(text) => Some(text),
-                Err(err) if err.kind() == std::io::ErrorKind::NotFound => None,
-                Err(err) => {
-                    return Err(format!(
-                        "cannot read ~/{}: {}",
-                        crate::hostdirs::CONFIG_FILE,
-                        err.kind()
-                    ));
-                }
-            };
-            let data_root = crate::hostdirs::data_root(&home, config.as_deref())?;
-            let manifest =
-                fs::read_to_string(home.join(crate::ci::corpus::CORPUS_FILE)).map_err(|_| {
-                    format!(
-                        "~/{} not found; the image paths come from it",
-                        crate::ci::corpus::CORPUS_FILE
-                    )
-                })?;
+            let dirs = crate::hostdirs::HostDirs::from_process();
+            let config = crate::hostdirs::read_config(&dirs)?;
+            let data_root = crate::hostdirs::data_root_of(&dirs, config.as_deref())?;
+            let manifest = fs::read_to_string(crate::ci::corpus::map_path()?).map_err(|_| {
+                format!(
+                    "{} not found in the config role; the image paths come from it",
+                    crate::ci::corpus::CORPUS_FILE
+                )
+            })?;
             let artifacts = data_root.join("artifacts/oracle");
             let plan = resolve(
                 &data_root,
