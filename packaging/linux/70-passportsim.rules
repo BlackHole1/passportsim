@@ -1,0 +1,6 @@
+# PassportSim: the AI Passport's ESP32-C3 USB Serial/JTAG bridge (USB ID 303a:1001, which every
+# Espressif chip with that bridge shares, so the rule covers those boards too).
+# `uaccess` gives the user logged in at the seat access to its /dev/ttyACM<n> node, so flashing
+# needs no `uucp`/`dialout` group; it must run before 73-seat-late.rules, hence 70.
+# ModemManager would otherwise probe the node with AT commands while esptool resets the chip.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="303a", ATTRS{idProduct}=="1001", TAG+="uaccess", ENV{ID_MM_DEVICE_IGNORE}="1"
