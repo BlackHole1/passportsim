@@ -97,6 +97,7 @@ Workflows de `.github/workflows/` :
 | `pr-check.yml` | pull requests, pushs sur `main` | `cargo xtask ci t0` sous macOS, Windows et Linux, réparti par `--group` en jobs parallèles, et la vérification des types et les tests Playwright de la page (Chromium, Firefox, WebKit) sous macOS. Les runners n'ont pas de corpus de firmwares : les tests de corpus indiquent SKIPPED-CORPUS. |
 | `deploy-web.yml` | à la main, ou depuis `release.yml` | Construit le bundle web sous macOS, le déploie avec `wrangler deploy` et vérifie le site en ligne. |
 | `release.yml` | à la main, depuis l'onglet Actions | Calcule la version suivante à partir des tags `v*` (ou prend celle indiquée), construit les paquets macOS arm64, Windows x64 et Linux x86_64/aarch64 à cette version, crée le tag, publie une GitHub Release avec des notes générées, les archives, `passportsim_<version>_amd64.deb`, `passportsim_<version>_arm64.deb`, `70-passportsim.rules`, `PKGBUILD` et `SHA256SUMS.txt`, puis déploie le bundle web. |
+| `linux-packages.yml` | depuis `release.yml`, ou à la main sur n'importe quelle branche | Construit les archives et les `.deb` Linux x86_64/aarch64 dans un conteneur Debian 12, y installe chaque `.deb` et produit le `PKGBUILD` à partir de leurs sommes. Lancé à la main, il ne publie rien : l'artefact `linux-packages` de l'exécution contient les fichiers et `SHA256SUMS.txt`. |
 
 Réglages du dépôt (Settings, Secrets and variables, Actions ; les secrets peuvent aussi vivre dans
 l'environnement `production`) :
