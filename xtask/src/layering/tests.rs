@@ -640,6 +640,48 @@ fn the_planner_takes_windows_sys_only_behind_its_device_feature() {
     assert!(only_rule(&found, Rule::SerialDevice), "{found:?}");
 }
 
+/// `gtk4` is allowed in `pemu-host` only as an optional dependency of the Linux target table that
+/// feature `gtk` alone enables, so a build without the feature links no GTK.
+#[test]
+fn the_host_takes_gtk4_only_behind_its_gtk_feature() {
+    let ok = krate(
+        "pemu-host",
+        "[features]\ngtk = [\"dep:gtk4\"]\n\n\
+         [target.'cfg(target_os = \"linux\")'.dependencies]\n\
+         gtk4 = { version = \"0.9\", optional = true }\n",
+        &[],
+    );
+    let found = violations(vec![ok]);
+    assert!(found.is_empty(), "{found:?}");
+
+    let unconditional = krate(
+        "pemu-host",
+        "[dependencies]\ngtk4 = { version = \"0.9\", optional = true }\n",
+        &[],
+    );
+    let found = violations(vec![unconditional]);
+    assert!(only_rule(&found, Rule::ThirdParty), "{found:?}");
+
+    let no_feature = krate(
+        "pemu-host",
+        "[target.'cfg(target_os = \"linux\")'.dependencies]\n\
+         gtk4 = { version = \"0.9\", optional = true }\n",
+        &[],
+    );
+    let found = violations(vec![no_feature]);
+    assert!(only_rule(&found, Rule::ThirdParty), "{found:?}");
+
+    let another_feature = krate(
+        "pemu-host",
+        "[features]\ngtk = [\"dep:gtk4\"]\nextra = [\"dep:gtk4\"]\n\n\
+         [target.'cfg(target_os = \"linux\")'.dependencies]\n\
+         gtk4 = { version = \"0.9\", optional = true }\n",
+        &[],
+    );
+    let found = violations(vec![another_feature]);
+    assert!(only_rule(&found, Rule::ThirdParty), "{found:?}");
+}
+
 /// The SetupAPI and communications features of `windows-sys` are enabled only through feature
 /// `device`, SetupAPI in the host or the planner and communications in the planner alone; never in
 /// a dependency's own list and never in the workspace entry.

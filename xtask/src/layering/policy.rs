@@ -69,8 +69,11 @@ pub const CRATES: &[CratePolicy] = &[
             "png",
             "serde_json",
             "getrandom",
-            // Win32 platform calls and known folders, in the `cfg(windows)` target table only.
+            // The Win32 platform calls and known folders, in the `cfg(windows)` target table.
             "windows-sys",
+            // The GTK4 confirmation dialog, optional, in the `cfg(target_os = "linux")` target
+            // table, and enabled by feature `gtk` alone (`TARGET_ONLY_DEPS`).
+            "gtk4",
         ],
     ),
     host("pemu-cli", &["clap", "serde_json"]),
@@ -155,6 +158,14 @@ pub const EXTRA_EDGES: &[(&str, &str)] = &[
 pub const DEVICE_CRATE: &str = "pemu-planner";
 /// The feature of `DEVICE_CRATE` that gates serial-device code.
 pub const DEVICE_FEATURE: &str = "device";
+
+/// Third-party dependencies a crate may have only as an optional dependency of one target table,
+/// enabled by one feature: `(crate, package, feature, target table)`.
+///
+/// `gtk4` is the Linux confirmation dialog. The table is written without the quotes TOML puts
+/// around a dotted key, and no other table or feature may name the dependency.
+pub const TARGET_ONLY_DEPS: &[(&str, &str, &str, &str)] =
+    &[("pemu-host", "gtk4", "gtk", "cfg(target_os = \"linux\")")];
 
 /// Third-party dependencies a crate may have **only** as an optional normal dependency that feature
 /// `DEVICE_FEATURE` enables and no other feature does, `(crate, package)`.

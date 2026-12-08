@@ -3,10 +3,13 @@ channel = "1.93.0"
 components = ["rustfmt", "clippy"]
 # The Windows msvc targets are for the `w0-*` steps of T0, which cross-check Windows from macOS:
 # about 110 MB of rust-std each, fetched once by rustup, so `cargo xtask ci` never runs
-# `rustup target add` and local CI stays network-free.
+# `rustup target add` and local CI stays network-free. The two GNU Linux targets are the shipped
+# Linux packages (`xtask package`) and a cross-check of the other architecture from a Linux host.
 targets = [
   "aarch64-apple-darwin",
   "wasm32-unknown-unknown",
   "x86_64-pc-windows-msvc",
   "aarch64-pc-windows-msvc",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
 ]
