@@ -186,8 +186,8 @@ main() {
         *":$bin_dir:"*) say "run: passportsim --help" ;;
         *)
             profile=~/.zshrc
-            case ${SHELL##*/} in
-                bash) profile=~/.bashrc ;;
+            case ${SHELL:-} in
+                */bash | bash) profile=~/.bashrc ;;
             esac
             say "$bin_dir is not on PATH. Add it to $profile, then open a new terminal:"
             # Printed literally: the user's shell expands it.
