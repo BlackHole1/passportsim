@@ -38,8 +38,9 @@ fn try_expand(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 }
 
 enum SchemaSource {
-    /// `input = RunArgs`: a `schemars::JsonSchema` type.
-    Type(Type),
+    /// `input = RunArgs`: a `schemars::JsonSchema` type. Boxed: with `proc-macro2/span-locations`
+    /// (which `gtk4-macros` enables) `syn::Type` outgrows `Path` past `large_enum_variant`.
+    Type(Box<Type>),
     /// `input_schema = run_args_schema`: an existing `fn() -> Schema`.
     Function(Path),
 }
@@ -121,7 +122,7 @@ impl Parse for CommandArgs {
                 }
                 "input" | "output" => {
                     input.parse::<Token![=]>()?;
-                    let source = SchemaSource::Type(input.parse()?);
+                    let source = SchemaSource::Type(Box::new(input.parse()?));
                     let slot = if key == "input" {
                         &mut args.input
                     } else {
