@@ -267,7 +267,7 @@ Linux のパッケージは `x86_64-unknown-linux-gnu` と `aarch64-unknown-linu
 
 ### インストール
 
-`.deb` ファイル、`PKGBUILD`、アーカイブは[リリースページ](https://github.com/BlackHole1/passportsim/releases)から入手します。Linux のパッケージはすべて glibc 2.36 以降が必要です：Debian 12 以降、Ubuntu 23.04 以降、または glibc 2.36+ の任意のディストリビューション。`.tar.gz` アーカイブも同じ下限です。
+`.deb` ファイル、`PKGBUILD`、アーカイブは[リリースページ](https://github.com/BlackHole1/passportsim/releases)から入手します。Linux のパッケージはすべて glibc 2.34 以降が必要です：Debian 12 以降、Ubuntu 22.04 以降、または glibc 2.34+ の任意のディストリビューション。`.tar.gz` アーカイブも同じ下限です。
 
 **インストーラー**は macOS と同じ 1 行です。`~/.local/lib/passportsim/<version>/` に展開し、`~/.local/bin/passportsim` をリンクします(管理者権限は不要)：
 

@@ -267,7 +267,7 @@ Linux 发布包面向 `x86_64-unknown-linux-gnu` 和 `aarch64-unknown-linux-gnu`
 
 ### 安装
 
-`.deb` 文件、`PKGBUILD` 和压缩包来自[发布页](https://github.com/BlackHole1/passportsim/releases)。所有 Linux 发布包都需要 glibc 2.36 或更新版本：Debian 12 或更新版本、Ubuntu 23.04 或更新版本，或任何使用 glibc 2.36+ 的发行版。`.tar.gz` 压缩包也有同样的最低要求。
+`.deb` 文件、`PKGBUILD` 和压缩包来自[发布页](https://github.com/BlackHole1/passportsim/releases)。所有 Linux 发布包都需要 glibc 2.34 或更新版本：Debian 12 或更新版本、Ubuntu 22.04 或更新版本，或任何使用 glibc 2.34+ 的发行版。`.tar.gz` 压缩包也有同样的最低要求。
 
 **安装脚本**，与 macOS 相同的一行命令。它解压到 `~/.local/lib/passportsim/<version>/`，并链接 `~/.local/bin/passportsim`(无需管理员权限)：
 

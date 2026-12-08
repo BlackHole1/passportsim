@@ -373,8 +373,8 @@ graphique.
 
 Les fichiers `.deb`, le `PKGBUILD` et les archives viennent de la
 [page des releases](https://github.com/BlackHole1/passportsim/releases). Tout paquet Linux demande
-glibc 2.36 ou plus récent : Debian 12 ou plus récent, Ubuntu 23.04 ou plus récent, ou toute
-distribution avec glibc 2.36+. Les archives `.tar.gz` ont le même plancher.
+glibc 2.34 ou plus récent : Debian 12 ou plus récent, Ubuntu 22.04 ou plus récent, ou toute
+distribution avec glibc 2.34+. Les archives `.tar.gz` ont le même plancher.
 
 **L'installeur**, la même ligne que sous macOS. Il décompresse dans
 `~/.local/lib/passportsim/<version>/` et crée le lien `~/.local/bin/passportsim`, sans droits

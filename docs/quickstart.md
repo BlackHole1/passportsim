@@ -382,8 +382,8 @@ macOS without a window server does.
 
 The `.deb` files, the `PKGBUILD` and the archives come from the
 [releases page](https://github.com/BlackHole1/passportsim/releases). Every Linux package needs
-glibc 2.36 or newer: Debian 12 or newer, Ubuntu 23.04 or newer, or any distribution with
-glibc 2.36+. The `.tar.gz` archives have the same floor.
+glibc 2.34 or newer: Debian 12 or newer, Ubuntu 22.04 or newer, or any distribution with
+glibc 2.34+. The `.tar.gz` archives have the same floor.
 
 **The installer**, the same one-liner as macOS. It unpacks into
 `~/.local/lib/passportsim/<version>/` and links `~/.local/bin/passportsim`, with no administrator

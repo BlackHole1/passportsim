@@ -30,7 +30,7 @@ Nothing else runs the CLI.
    - Windows x64 (PowerShell): `irm https://passportsim.bugs.cc/install.ps1 | iex`
    - Linux: prefer the release's distribution package — Debian and Ubuntu:
      `sudo apt install ./passportsim_<version>_amd64.deb`; Arch: `makepkg -si` on the release's
-     `PKGBUILD` in an empty directory. Both need glibc 2.36+; `apt` pulls `libgtk-4-1` and the
+     `PKGBUILD` in an empty directory. Both need glibc 2.34+; `apt` pulls `libgtk-4-1` and the
      `PKGBUILD` depends on `gtk4`. Fall back to the same `curl -fsSL
      https://passportsim.bugs.cc/install.sh | sh` one-liner, which installs no udev rule.
 
