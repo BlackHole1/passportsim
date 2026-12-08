@@ -1,7 +1,7 @@
 name: Linux packages
 
-# The Linux packages: x86_64 and aarch64 archives built in a Debian 12 container (so they need
-# glibc 2.36 or newer), a .deb for each, installed there as a smoke test, the udev rule, and an
+# The Linux packages: x86_64 and aarch64 archives built in a Debian 12 container (they need
+# glibc 2.34 or newer), a .deb for each, installed there as a smoke test, the udev rule, and an
 # Arch PKGBUILD rendered from their SHA-256 sums. release.yml calls it with the release version
 # and publishes the files; run by hand it packages the chosen branch as the version given and
 # publishes nothing: the `linux-packages` artifact of the run holds every file and
@@ -44,8 +44,8 @@ jobs:
             deb_arch: arm64
             target: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
-    # Debian 12 (bookworm): the packages need the glibc they were linked against, so building here
-    # sets the floor at glibc 2.36 instead of the runner image's.
+    # Debian 12 (bookworm): a binary needs the glibc symbol versions it links, so building against
+    # glibc 2.36 keeps the floor at or below 2.36 (2.34 today) instead of the runner image's.
     container: debian:bookworm
     timeout-minutes: 120
     # A container job runs `run:` steps with `sh` unless told otherwise; the steps use arrays.

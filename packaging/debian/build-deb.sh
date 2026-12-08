@@ -9,8 +9,8 @@
 #   /usr/bin/passportsim                    a link to it
 #   /usr/lib/udev/rules.d/70-passportsim.rules
 #   /usr/share/doc/passportsim/copyright    the project's LICENSE
-# Depends is fixed rather than computed: the binary links glibc and GTK4 (feature `gtk`), and the
-# release builds it on Debian 12 (bookworm), so glibc 2.36 is the floor.
+# Depends names libgtk-4-1 (feature `gtk`) and libc6 at the newest GLIBC_2.x symbol version the
+# binary references, read from the binary itself; built on Debian 12 that is glibc 2.34 today.
 
 set -eu
 
@@ -26,6 +26,8 @@ case $arch in
     *) echo "unsupported Debian architecture: $arch" >&2; exit 2 ;;
 esac
 [ -x "$package/passportsim" ] || { echo "$package has no passportsim binary" >&2; exit 1; }
+glibc=$(LC_ALL=C grep -aoE 'GLIBC_2\.[0-9]+' "$package/passportsim" | sort -u -t. -k2,2n | tail -n 1)
+[ -n "$glibc" ] || { echo "$package/passportsim references no GLIBC_2.x symbol version" >&2; exit 1; }
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 stage=$(mktemp -d)
@@ -47,7 +49,7 @@ Version: $version
 Architecture: $arch
 Maintainer: $DEB_MAINTAINER
 Installed-Size: $installed_size
-Depends: libc6 (>= 2.36), libgtk-4-1
+Depends: libc6 (>= ${glibc#GLIBC_}), libgtk-4-1
 Section: devel
 Priority: optional
 Homepage: https://github.com/BlackHole1/passportsim
