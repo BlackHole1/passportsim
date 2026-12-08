@@ -27,7 +27,8 @@ jobs:
     # parity scenario against the one committed golden, tests/golden/cross-host/parity.txt),
     # `package` (the release package of the host), and on Windows `browsers` (the Playwright rows).
     # With no firmware corpus on a runner, every corpus test reports SKIPPED-CORPUS; T1 and T2 need
-    # the corpus and stay local. The Linux package links GTK4, so libgtk-4-dev is installed first.
+    # the corpus and stay local. On Linux the `checks` group lints the GTK dialog of the device
+    # build, so libgtk-4-dev is installed first.
     name: T0 ${{ matrix.group }} (${{ matrix.os }})
     strategy:
       fail-fast: false

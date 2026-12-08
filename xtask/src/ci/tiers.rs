@@ -145,15 +145,21 @@ fn t0_checks(ctx: &mut Ctx) {
     cargo(ctx, "clippy-planner-device", &clippy_device, "");
     // `pemu-host`'s device code (the flow adapters, the full backup, the boot-check command
     // path) is behind the same feature and compiled nowhere else, so it is linted and tested here
-    // too. Its unit tests open no port; they enumerate through IOKit or SetupAPI, which opens
-    // nothing, and the only process one spawns is this test binary again, on Windows, to count
-    // the handles around an enumeration (`platform::serial`).
+    // too. Its unit tests open no port; they enumerate through IOKit, SetupAPI or sysfs, which
+    // open nothing, and the only process one spawns is this test binary again, on Windows, to
+    // count the handles around an enumeration (`platform::serial`). On Linux the GTK dialog
+    // (`gtk`), which only a device build uses and no package enables, is linted with it.
+    let host_features = if std::env::consts::OS == "linux" {
+        "device,gtk"
+    } else {
+        "device"
+    };
     let clippy_host_device = [
         "clippy",
         "-p",
         "pemu-host",
         "--features",
-        "device",
+        host_features,
         "--all-targets",
         "--",
         "-D",
