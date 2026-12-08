@@ -26,9 +26,9 @@ pub fn apply(model: &mut gpio::Model, board: &mut dyn BoardPorts, now: VTime) ->
 
 /// Samples the board's input levels for the pins in `mask` into `GPIO_IN`.
 ///
-/// Pushed, not pulled: `Peripheral::read` has no board port. The machine calls this when an
-/// `InputEvent` changes a pin and after a reset. UNVERIFIED: no firmware on this board polls a
-/// GPIO input, so only unit tests cover this path.
+/// Pushed, not pulled: `Peripheral::read` has no board port. The machine calls this when a board
+/// input changes the ladder pin and after a reset that clears `GPIO_IN`; the IDF bootloader's
+/// `bootloader_common_check_long_hold_gpio` polls it.
 pub fn sample_inputs(model: &mut gpio::Model, board: &dyn BoardPorts, now: VTime, mask: u32) {
     for pin in 0..gpio::PIN_COUNT {
         if mask & (1 << pin) != 0 {
