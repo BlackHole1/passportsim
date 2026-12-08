@@ -48,6 +48,10 @@ jobs:
     # sets the floor at glibc 2.36 instead of the runner image's.
     container: debian:bookworm
     timeout-minutes: 120
+    # A container job runs `run:` steps with `sh` unless told otherwise; the steps use arrays.
+    defaults:
+      run:
+        shell: bash
     env:
       VERSION: ${{ inputs.version }}
       TARGET: ${{ matrix.target }}
