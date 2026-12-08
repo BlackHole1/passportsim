@@ -9,8 +9,8 @@
 #   /usr/bin/passportsim                    a link to it
 #   /usr/lib/udev/rules.d/70-passportsim.rules
 #   /usr/share/doc/passportsim/copyright    the project's LICENSE
-# Depends names libgtk-4-1 (feature `gtk`) and libc6 at the newest GLIBC_2.x symbol version the
-# binary references, read from the binary itself; built on Debian 12 that is glibc 2.34 today.
+# Depends names what a default-feature build links: libgcc-s1, and libc6 at the newest GLIBC_2.x
+# symbol version the binary references, read from the binary itself (2.34 for the Debian 12 build).
 
 set -eu
 
@@ -49,14 +49,14 @@ Version: $version
 Architecture: $arch
 Maintainer: $DEB_MAINTAINER
 Installed-Size: $installed_size
-Depends: libc6 (>= ${glibc#GLIBC_}), libgtk-4-1
+Depends: libc6 (>= ${glibc#GLIBC_}), libgcc-s1
 Section: devel
 Priority: optional
 Homepage: https://github.com/BlackHole1/passportsim
 Description: emulator of the FoloToy AI Passport (ESP32-C3)
  PassportSim runs AI Passport firmware on an emulated ESP32-C3, from the command line, a local
- web page or an MCP agent. It can also flash a real Passport over its USB Serial/JTAG port after
- a person confirms.
+ web page or an MCP agent. Its udev rule lets the logged-in user open a real Passport's USB
+ Serial/JTAG port, for esptool or a source build with real-device flashing.
 EOF
 
 # udev reads new rules on its own; the trigger applies them to a Passport already plugged in.

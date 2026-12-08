@@ -63,13 +63,12 @@ jobs:
       OUT: target/release-package
     steps:
       # Before the checkout, so it is a git checkout (the receipt records a clean commit). The
-      # package's `--features gtk` links GTK4, so its headers are needed here, and libgtk-4 is a
-      # runtime dependency of the installed package.
+      # package has default features only, so no GTK: the dialog is for device builds.
       - name: Install the build tools and rustup
         run: |
           apt-get update
           apt-get install --yes --no-install-recommends ca-certificates curl git build-essential \
-            pkg-config libgtk-4-dev jq unzip xz-utils openssl
+            jq unzip xz-utils openssl
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
             sh -s -- -y --profile minimal --default-toolchain none
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"

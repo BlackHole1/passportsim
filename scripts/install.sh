@@ -9,9 +9,8 @@
 # checks its SHA-256, unpacks the package into ~/.local/share/passportsim/<version>/ on macOS or
 # ~/.local/lib/passportsim/<version>/ on Linux (where ~/.local/share/passportsim/ is the XDG data
 # root) and links ~/.local/bin/passportsim to its binary. It needs no administrator rights and
-# edits no shell profile. The Linux package's GTK4 confirmation dialog needs libgtk-4 at run time
-# (Arch `gtk4`, Debian and Ubuntu `libgtk-4-1`); without it the CLI asks for the terminal one-time
-# code instead. On Linux the .deb and the Arch PKGBUILD of each release also install a udev rule.
+# edits no shell profile. On Linux the .deb and the Arch PKGBUILD of each release also install a
+# udev rule.
 #
 # Environment:
 #   PASSPORTSIM_VERSION      the release to install, such as 0.1.0 (default: the latest release)
@@ -177,10 +176,6 @@ main() {
     say "installed the package in $dest"
     say "linked $link"
     "$dest/passportsim" --version || fail "the installed binary did not run: $dest/passportsim --version"
-
-    if [ "$os" = "Linux" ]; then
-        say "the flash confirmation dialog needs libgtk-4 (Arch \`gtk4\`, Debian and Ubuntu \`libgtk-4-1\`); without it a flash asks for the terminal one-time code"
-    fi
 
     case ":$PATH:" in
         *":$bin_dir:"*) say "run: passportsim --help" ;;

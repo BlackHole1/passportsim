@@ -544,25 +544,21 @@ fn build_cli_with(
         cargo_with(root, &args, embed, RUSTFLAGS_VARS)?;
     } else {
         let config = account::rustflags_config(target, &remap.rustflags())?;
-        // The Linux confirmation dialog is behind the CLI's feature `gtk`, the only difference
-        // from the macOS build; without it the dialog falls back to the terminal one-time code.
-        let features = if LINUX_TARGETS.contains(&target) {
-            vec!["--features", "gtk"]
-        } else {
-            Vec::new()
-        };
-        let mut args = vec![
-            "build",
-            "--release",
-            "--target",
-            target,
-            "-p",
-            "pemu-cli",
-            "--config",
-            &config,
-        ];
-        args.extend(features);
-        cargo_with(root, &args, embed, RUSTFLAGS_VARS)?;
+        cargo_with(
+            root,
+            &[
+                "build",
+                "--release",
+                "--target",
+                target,
+                "-p",
+                "pemu-cli",
+                "--config",
+                &config,
+            ],
+            embed,
+            RUSTFLAGS_VARS,
+        )?;
     }
     let binary = target_dir.join(target).join("release").join(binary_name);
     if binary.is_file() {
