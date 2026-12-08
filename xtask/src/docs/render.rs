@@ -2,7 +2,7 @@
 //! `docs/errors.md`.
 //!
 //! Host availability is a column read from `pemu_api::host_support::TABLE`, never a filter, so
-//! the committed text is byte-identical on macOS, on Windows and in a browser build.
+//! the committed text is byte-identical on macOS, on Windows, on Linux and in a browser build.
 
 use pemu_api::error::{self, ErrorCode};
 use pemu_api::spec::CapsGroup;
@@ -52,11 +52,12 @@ pub fn command_page(command: &Command) -> String {
     out.push_str(
         "The matrix below is the full one; this page is byte-identical on every host.\n\n",
     );
-    out.push_str("| macOS | Windows | Browser |\n|---|---|---|\n");
+    out.push_str("| macOS | Windows | Linux | Browser |\n|---|---|---|---|\n");
     out.push_str(&format!(
-        "| {} | {} | {} |\n",
+        "| {} | {} | {} | {} |\n",
         yes_no(command.hosts.macos),
         yes_no(command.hosts.windows),
+        yes_no(command.hosts.linux),
         yes_no(command.hosts.browser)
     ));
     if let Some(hint) = pemu_api::host_support::hint(spec.name) {
@@ -122,16 +123,17 @@ pub fn skill_command_page(command: &Command) -> String {
     out.push_str("\n\n");
     out.push_str(&format!("# `passportsim {}`\n\n", spec.name));
     out.push_str(&format!("{}\n\n", spec.summary));
-    out.push_str("| MCP tool | Scenario step | macOS | Windows | Browser |\n");
-    out.push_str("|---|---|---|---|---|\n");
+    out.push_str("| MCP tool | Scenario step | macOS | Windows | Linux | Browser |\n");
+    out.push_str("|---|---|---|---|---|---|\n");
     out.push_str(&format!(
-        "| `{}` | {} | {} | {} | {} |\n",
+        "| `{}` | {} | {} | {} | {} | {} |\n",
         command.mcp_tool(),
         spec.scenario_step
             .map(|s| format!("`{s}`"))
             .unwrap_or_else(|| "none".to_string()),
         yes_no(command.hosts.macos),
         yes_no(command.hosts.windows),
+        yes_no(command.hosts.linux),
         yes_no(command.hosts.browser)
     ));
     if let Some(hint) = pemu_api::host_support::hint(spec.name) {
@@ -184,24 +186,25 @@ pub fn skill_index_page(commands: &[Command]) -> String {
          other groups.\n\n",
     );
     out.push_str(
-        "| Command | MCP tool | Group | macOS | Windows | Browser | Summary |\n\
-         |---|---|---|---|---|---|---|\n",
+        "| Command | MCP tool | Group | macOS | Windows | Linux | Browser | Summary |\n\
+         |---|---|---|---|---|---|---|---|\n",
     );
     for command in commands {
         out.push_str(&format!(
-            "| [`{}`](commands/{}.md) | `{}` | `{}` | {} | {} | {} | {} |\n",
+            "| [`{}`](commands/{}.md) | `{}` | `{}` | {} | {} | {} | {} | {} |\n",
             command.spec.name,
             command.spec.name,
             command.mcp_tool(),
             command.spec.group.caps_name(),
             yes_no(command.hosts.macos),
             yes_no(command.hosts.windows),
+            yes_no(command.hosts.linux),
             yes_no(command.hosts.browser),
             command.spec.summary
         ));
     }
     if commands.is_empty() {
-        out.push_str("| _(no command is registered yet)_ | | | | | | |\n");
+        out.push_str("| _(no command is registered yet)_ | | | | | | | |\n");
     }
     out
 }
@@ -554,22 +557,23 @@ pub fn index_page(commands: &[Command]) -> String {
     );
 
     out.push_str(
-        "| Command | Group | macOS | Windows | Browser | Summary |\n|---|---|---|---|---|---|\n",
+        "| Command | Group | macOS | Windows | Linux | Browser | Summary |\n|---|---|---|---|---|---|---|\n",
     );
     for command in commands {
         out.push_str(&format!(
-            "| [`{}`]({}.md) | `{}` | {} | {} | {} | {} |\n",
+            "| [`{}`]({}.md) | `{}` | {} | {} | {} | {} | {} |\n",
             command.spec.name,
             command.spec.name,
             command.spec.group.caps_name(),
             yes_no(command.hosts.macos),
             yes_no(command.hosts.windows),
+            yes_no(command.hosts.linux),
             yes_no(command.hosts.browser),
             command.spec.summary
         ));
     }
     if commands.is_empty() {
-        out.push_str("| _(no command is registered yet)_ | | | | | |\n");
+        out.push_str("| _(no command is registered yet)_ | | | | | | |\n");
     }
     out.push('\n');
 

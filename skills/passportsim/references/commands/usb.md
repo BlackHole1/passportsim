@@ -4,9 +4,9 @@
 
 Plug or unplug the USB cable, or open or close the host console.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_usb` | none | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_usb` | none | yes | yes | yes | yes |
 
 ## Synopsis
 

@@ -17,9 +17,9 @@ Plan what would be written to a real AI Passport, without opening it.
 
 The matrix below is the full one; this page is byte-identical on every host.
 
-| macOS | Windows | Browser |
-|---|---|---|
-| yes | yes | no |
+| macOS | Windows | Linux | Browser |
+|---|---|---|---|
+| yes | yes | yes | no |
 
 ## Synopsis
 

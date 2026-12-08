@@ -4,9 +4,9 @@
 
 Scan the virtual air with the scripted BLE central.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_ble_scan` | `ble.scan` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_ble_scan` | `ble.scan` | yes | yes | yes | yes |
 
 ## Synopsis
 

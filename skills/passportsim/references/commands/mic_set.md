@@ -4,9 +4,9 @@
 
 Set the microphone source and inject its samples.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_mic_set` | `mic.set` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_mic_set` | `mic.set` | yes | yes | yes | yes |
 
 ## Synopsis
 

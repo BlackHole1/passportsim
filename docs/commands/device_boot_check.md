@@ -17,11 +17,11 @@ Read the AI Passport's boot console against an image, optionally restarting it f
 
 The matrix below is the full one; this page is byte-identical on every host.
 
-| macOS | Windows | Browser |
-|---|---|---|
-| yes | yes | no |
+| macOS | Windows | Linux | Browser |
+|---|---|---|---|
+| yes | yes | yes | no |
 
-Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: run it with the native CLI on the macOS or Windows host the Passport is attached to, built with feature `device`; `plan_flash` plans on every host
+Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: run it with the native CLI on the macOS, Windows or Linux host the Passport is attached to, built with feature `device`; `plan_flash` plans on every host
 
 ## Synopsis
 

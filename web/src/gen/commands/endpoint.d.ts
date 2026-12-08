@@ -11,7 +11,7 @@ export type EndpointArgs = {
   close?: boolean;
   /** Instance id. */
   instance?: string;
-  /** Open a pty (macOS, data only). */
+  /** Open a pty (macOS and Linux, data only). */
   pty?: boolean;
   /** Open the TCP endpoint on 127.0.0.1. */
   tcp?: boolean;

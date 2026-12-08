@@ -4,11 +4,11 @@
 
 Read the AI Passport's boot console against an image, optionally restarting it first.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_device_boot_check` | none | yes | yes | no |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_device_boot_check` | none | yes | yes | yes | no |
 
-Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: run it with the native CLI on the macOS or Windows host the Passport is attached to, built with feature `device`; `plan_flash` plans on every host
+Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: run it with the native CLI on the macOS, Windows or Linux host the Passport is attached to, built with feature `device`; `plan_flash` plans on every host
 
 ## Synopsis
 

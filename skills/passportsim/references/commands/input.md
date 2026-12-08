@@ -4,9 +4,9 @@
 
 Press a button, hold power, or plug the USB cable.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_input` | `press` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_input` | `press` | yes | yes | yes | yes |
 
 ## Synopsis
 

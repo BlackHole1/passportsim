@@ -4,9 +4,9 @@
 
 Change the world around the device: battery, USB, NFC, microphone, Wi-Fi air, HCI bridge.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_env` | `env` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_env` | `env` | yes | yes | yes | yes |
 
 ## Synopsis
 

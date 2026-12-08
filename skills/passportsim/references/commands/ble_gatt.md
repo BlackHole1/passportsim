@@ -4,9 +4,9 @@
 
 Run the scripted BLE central's GATT client, or take its btsnoop capture.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_ble_gatt` | `ble.gatt` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_ble_gatt` | `ble.gatt` | yes | yes | yes | yes |
 
 ## Synopsis
 

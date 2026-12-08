@@ -4,9 +4,9 @@
 
 Report the virtual LAN, or bridge an allowlisted port to a server on the host.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_net_http` | `net.http` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_net_http` | `net.http` | yes | yes | yes | yes |
 
 ## Synopsis
 

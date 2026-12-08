@@ -4,11 +4,11 @@
 
 Flash the connected AI Passport with a planned, confirmed and rehearsed image.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_flash_device` | none | yes | yes | no |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_flash_device` | none | yes | yes | yes | no |
 
-Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: a real flash runs with the native CLI on the macOS or Windows host the Passport is attached to, built with feature `device`; `flash_device --dry-run` and `plan_flash` plan, refuse and report on every native host, and they open nothing
+Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: a real flash runs with the native CLI on the macOS, Windows or Linux host the Passport is attached to, built with feature `device`; `flash_device --dry-run` and `plan_flash` plan, refuse and report on every native host, and they open nothing
 
 ## Synopsis
 

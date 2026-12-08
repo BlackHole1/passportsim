@@ -17,9 +17,9 @@ Advance virtual time, or wait until a matcher fires.
 
 The matrix below is the full one; this page is byte-identical on every host.
 
-| macOS | Windows | Browser |
-|---|---|---|
-| yes | yes | yes |
+| macOS | Windows | Linux | Browser |
+|---|---|---|---|
+| yes | yes | yes | yes |
 
 ## Synopsis
 

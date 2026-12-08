@@ -17,9 +17,9 @@ Add, update, remove or list one scripted Wi-Fi access point.
 
 The matrix below is the full one; this page is byte-identical on every host.
 
-| macOS | Windows | Browser |
-|---|---|---|
-| yes | yes | yes |
+| macOS | Windows | Linux | Browser |
+|---|---|---|---|
+| yes | yes | yes | yes |
 
 ## Synopsis
 

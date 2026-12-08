@@ -17,11 +17,11 @@ Flash the connected AI Passport with a planned, confirmed and rehearsed image.
 
 The matrix below is the full one; this page is byte-identical on every host.
 
-| macOS | Windows | Browser |
-|---|---|---|
-| yes | yes | no |
+| macOS | Windows | Linux | Browser |
+|---|---|---|---|
+| yes | yes | yes | no |
 
-Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: a real flash runs with the native CLI on the macOS or Windows host the Passport is attached to, built with feature `device`; `flash_device --dry-run` and `plan_flash` plan, refuse and report on every native host, and they open nothing
+Where it does not run, `E_HOST_UNSUPPORTED` names the alternative: a real flash runs with the native CLI on the macOS, Windows or Linux host the Passport is attached to, built with feature `device`; `flash_device --dry-run` and `plan_flash` plan, refuse and report on every native host, and they open nothing
 
 ## Synopsis
 

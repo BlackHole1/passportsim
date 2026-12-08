@@ -4,9 +4,9 @@
 
 Add, update, remove or list one scripted Wi-Fi access point.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_wifi_ap` | `wifi.ap` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_wifi_ap` | `wifi.ap` | yes | yes | yes | yes |
 
 ## Synopsis
 

@@ -17,9 +17,9 @@ Tap the NFC card with a virtual phone: read or write NDEF, or send raw frames.
 
 The matrix below is the full one; this page is byte-identical on every host.
 
-| macOS | Windows | Browser |
-|---|---|---|
-| yes | yes | yes |
+| macOS | Windows | Linux | Browser |
+|---|---|---|---|
+| yes | yes | yes | yes |
 
 ## Synopsis
 

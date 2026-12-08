@@ -4,9 +4,9 @@
 
 Create an instance from a firmware and boot it.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_start` | none | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_start` | none | yes | yes | yes | yes |
 
 ## Synopsis
 

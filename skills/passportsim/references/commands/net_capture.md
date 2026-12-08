@@ -4,9 +4,9 @@
 
 Read the Wi-Fi data plane's pcap capture, or write it as an artifact.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_net_capture` | `net.capture` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_net_capture` | `net.capture` | yes | yes | yes | yes |
 
 ## Synopsis
 

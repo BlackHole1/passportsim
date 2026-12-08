@@ -24,7 +24,7 @@
       "type": "string"
     },
     "pty": {
-      "description": "Open a pty (macOS, data only).",
+      "description": "Open a pty (macOS and Linux, data only).",
       "type": "boolean"
     },
     "tcp": {

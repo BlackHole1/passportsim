@@ -4,9 +4,9 @@
 
 Destroy an instance and flush its artifacts.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_stop` | none | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_stop` | none | yes | yes | yes | yes |
 
 ## Synopsis
 

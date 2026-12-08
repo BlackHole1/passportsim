@@ -4,9 +4,9 @@
 
 Report every instance's lifecycle, virtual time and clock.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_status` | none | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_status` | none | yes | yes | yes | yes |
 
 ## Synopsis
 

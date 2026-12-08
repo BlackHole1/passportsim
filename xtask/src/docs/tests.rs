@@ -750,11 +750,14 @@ fn a_tiny_synthetic_registry_renders_every_per_item_surface() {
     }
     let page = render::command_page(&command);
     assert!(page.contains("# `passportsim tiny`"));
-    assert!(page.contains("| yes | yes | yes |"), "the full host matrix");
+    assert!(
+        page.contains("| yes | yes | yes | yes |"),
+        "the full host matrix"
+    );
     let skill = render::skill_command_page(&command);
     assert!(skill.contains("# `passportsim tiny`"));
     assert!(
-        skill.contains("| `passport_tiny` | none | yes | yes | yes |"),
+        skill.contains("| `passport_tiny` | none | yes | yes | yes | yes |"),
         "{skill}"
     );
     // An installed skill is only its own directory: every link stays inside `references/`.

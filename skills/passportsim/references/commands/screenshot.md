@@ -4,9 +4,9 @@
 
 Capture the panel as a PNG artifact, optionally comparing it with an expected image.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_screenshot` | `screen.save` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_screenshot` | `screen.save` | yes | yes | yes | yes |
 
 ## Synopsis
 
