@@ -95,7 +95,7 @@ getrandom = "0.4.3"
 # The Windows platform services and known folders: pemu-host and xtask take it in their
 # `cfg(windows)` target table only. The SetupAPI and communications features are not here: they
 # are allowed only behind feature `device`.
-windows-sys = { version = "0.61.2", features = [
+windows-sys = { version = "0.101.0", features = [
   "Win32_Foundation",
   # The loopback connect of `platform::connect_loopback` (`SIO_TCP_INITIAL_RTO`).
   "Win32_Networking_WinSock",
