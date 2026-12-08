@@ -28,11 +28,15 @@ Nothing else runs the CLI.
    With their consent, run the installer for their host:
    - macOS (Apple silicon): `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`
    - Windows x64 (PowerShell): `irm https://passportsim.bugs.cc/install.ps1 | iex`
-   - Linux: there is no installer; download the archive for their architecture as in step 3.
+   - Linux: prefer the release's distribution package — Debian and Ubuntu:
+     `sudo apt install ./passportsim_<version>_amd64.deb`; Arch: `makepkg -si` on the release's
+     `PKGBUILD` in an empty directory. Both need glibc 2.36+; `apt` pulls `libgtk-4-1` and the
+     `PKGBUILD` depends on `gtk4`. Fall back to the same `curl -fsSL
+     https://passportsim.bugs.cc/install.sh | sh` one-liner, which installs no udev rule.
 
-   Each installer downloads the latest release from GitHub, checks its SHA-256 against the
-   release's `SHA256SUMS.txt`, unpacks it into the user's own directories (no administrator
-   rights) and prints the full path of the installed binary. Setting `PASSPORTSIM_VERSION` (such
+   Both installers download the latest release from GitHub, check its SHA-256 against the
+   release's `SHA256SUMS.txt`, unpack it into the user's own directories (no administrator
+   rights) and print the full path of the installed binary. Setting `PASSPORTSIM_VERSION` (such
    as `0.1.0`) picks a release.
    Until the user opens a new terminal, call the binary by that full path.
 3. If they would rather install by hand: download `passportsim-<version>-macos-arm64.tar.gz`,

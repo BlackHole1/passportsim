@@ -10,7 +10,7 @@ Apple シリコンの macOS 27 以降(`aarch64-apple-darwin`)、x64 の Windows 
 
 ## 1. パッケージを入手する
 
-リリースをインストールするには、macOS では `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`、Windows では PowerShell で `irm https://passportsim.bugs.cc/install.ps1 | iex` を実行します。ユーザーディレクトリにインストールし、`passportsim` の実行方法を表示します。チェックアウトからパッケージをビルドすることもでき、その場合インストーラーも `PATH` の編集も不要です。
+リリースをインストールするには、macOS と Linux では `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`、Windows では PowerShell で `irm https://passportsim.bugs.cc/install.ps1 | iex` を実行します。ユーザーディレクトリにインストールし、`passportsim` の実行方法を表示します。チェックアウトからパッケージをビルドすることもでき、その場合インストーラーも `PATH` の編集も不要です。
 
 ```sh
 cargo run -q -p xtask -- package --target aarch64-apple-darwin
@@ -265,6 +265,36 @@ Get-ChildItem -Recurse | Unblock-File
 
 Linux のパッケージは `x86_64-unknown-linux-gnu` と `aarch64-unknown-linux-gnu` 向けに、フィーチャー `gtk` を有効にしてビルドします。実行時には libgtk-4 が必要で、使うのは書き込みの確認ダイアログだけです。Arch では `pacman -S gtk4`、Debian と Ubuntu では `apt install libgtk-4-1` を実行します。ダイアログは Wayland と X11 の両方で動きます。フィーチャーがない場合、ディスプレイがない場合、GTK の初期化に失敗した場合は、確認はターミナルのワンタイムコードに戻ります。コンソールのないデーモンは、ウィンドウサーバーのない macOS と同様に、`E_PLAN_REFUSED` で書き込みを拒否します。
 
+### インストール
+
+`.deb` ファイル、`PKGBUILD`、アーカイブは[リリースページ](https://github.com/BlackHole1/passportsim/releases)から入手します。Linux のパッケージはすべて glibc 2.36 以降が必要です：Debian 12 以降、Ubuntu 23.04 以降、または glibc 2.36+ の任意のディストリビューション。`.tar.gz` アーカイブも同じ下限です。
+
+**インストーラー**は macOS と同じ 1 行です。`~/.local/lib/passportsim/<version>/` に展開し、`~/.local/bin/passportsim` をリンクします(管理者権限は不要)：
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+udev ルールはインストールしません。デバイスにアクセスするには `uucp`(Arch)または `dialout`(Debian と Ubuntu)グループに入るか、リリースの `70-passportsim.rules` を自分で `/etc/udev/rules.d/` に入れます。
+
+**Debian と Ubuntu。** 各リリースには `passportsim_<version>_amd64.deb` と `passportsim_<version>_arm64.deb` が含まれ、`SHA256SUMS.txt` に記載されています。アーキテクチャに合うものをインストールします(`apt` が `libgtk-4-1` を取得します)：
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+`/usr/lib/passportsim/`(パッケージのツリー)、`/usr/bin/passportsim`、`/usr/lib/udev/rules.d/70-passportsim.rules` を書き込みます。APT リポジトリはないため、更新は次のリリースの `.deb` をインストールします。
+
+**Arch Linux。** 各リリースには `passportsim-bin` パッケージ用にレンダリング済みの `PKGBUILD` が含まれます(依存は `gtk4`)。リリースのアーカイブと `70-passportsim.rules` をダウンロードし、それぞれの SHA-256 を確認します。空のディレクトリに `PKGBUILD` をダウンロードし、ビルドしてインストールします：
+
+```sh
+makepkg -si
+```
+
+`.deb` と同じツリーに加えて `/usr/share/licenses/passportsim-bin/LICENSE` をインストールします。
+
+**udev ルール**は両方のパッケージがインストールし、Passport の USB Serial/JTAG ノード(USB ID `303a:1001`)を `uaccess` でタグ付けします。これにより、ログインしているユーザーは `uucp` や `dialout` に入らなくても `/dev/ttyACM<n>` を開けます。また `ID_MM_DEVICE_IGNORE=1` を設定し、ModemManager がそれを調べないようにします。インストール後、Passport を抜き差ししてください。
+
 ソースからビルドするには、GTK の開発ファイルと `pkg-config` を入れ(Arch は `gtk4`、Debian と Ubuntu は `libgtk-4-dev`)、フィーチャーを有効にします：
 
 ```sh
@@ -280,7 +310,7 @@ Linux 向けにビルドしたパッケージのディレクトリ：
 | キャッシュ | `$XDG_CACHE_HOME/passportsim/`(既定は `~/.cache/passportsim/`) |
 | ランタイムとログ | `~/.passportsim/` |
 
-実機への書き込み(フィーチャー `device`)が開くのは、USB ID が `303a:1001`(Espressif USB Serial/JTAG)の `/dev/ttyACM<n>` だけです。`/dev/ttyUSB*` は拒否します。ユーザーは `uucp`(Arch)または `dialout`(Debian と Ubuntu)グループに入っている必要があります。
+実機への書き込み(フィーチャー `device`)が開くのは、USB ID が `303a:1001`(Espressif USB Serial/JTAG)の `/dev/ttyACM<n>` だけです。`/dev/ttyUSB*` は拒否します。両方のパッケージがインストールする udev ルールがログイン中のユーザーを対象にするため、グループが必要なのは `install.sh` でインストールした場合だけです：Arch は `uucp`、Debian と Ubuntu は `dialout`。
 
 ## 10. 次に読むもの
 

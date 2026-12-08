@@ -41,8 +41,11 @@ firmware on the page.
 Install the CLI from the latest release:
 
 ```sh
-curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS (Apple silicon)
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS (Apple silicon), Linux
 ```
+
+On Debian, Ubuntu and Arch Linux, each release also carries a `.deb` and a `PKGBUILD`; see
+[quickstart section 9](docs/quickstart.md#9-linux).
 
 ```powershell
 irm https://passportsim.bugs.cc/install.ps1 | iex           # Windows x64 (PowerShell)

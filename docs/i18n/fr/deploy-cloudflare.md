@@ -96,7 +96,7 @@ Workflows de `.github/workflows/` :
 |---|---|---|
 | `pr-check.yml` | pull requests, pushs sur `main` | `cargo xtask ci t0` sous macOS, Windows et Linux, réparti par `--group` en jobs parallèles, et la vérification des types et les tests Playwright de la page (Chromium, Firefox, WebKit) sous macOS. Les runners n'ont pas de corpus de firmwares : les tests de corpus indiquent SKIPPED-CORPUS. |
 | `deploy-web.yml` | à la main, ou depuis `release.yml` | Construit le bundle web sous macOS, le déploie avec `wrangler deploy` et vérifie le site en ligne. |
-| `release.yml` | à la main, depuis l'onglet Actions | Calcule la version suivante à partir des tags `v*` (ou prend celle indiquée), construit les paquets macOS arm64, Windows x64 et Linux x86_64/aarch64 à cette version, crée le tag, publie une GitHub Release avec des notes générées, les archives et `SHA256SUMS.txt`, puis déploie le bundle web. |
+| `release.yml` | à la main, depuis l'onglet Actions | Calcule la version suivante à partir des tags `v*` (ou prend celle indiquée), construit les paquets macOS arm64, Windows x64 et Linux x86_64/aarch64 à cette version, crée le tag, publie une GitHub Release avec des notes générées, les archives, `passportsim_<version>_amd64.deb`, `passportsim_<version>_arm64.deb`, `70-passportsim.rules`, `PKGBUILD` et `SHA256SUMS.txt`, puis déploie le bundle web. |
 
 Réglages du dépôt (Settings, Secrets and variables, Actions ; les secrets peuvent aussi vivre dans
 l'environnement `production`) :
@@ -107,6 +107,7 @@ l'environnement `production`) :
 | `CLOUDFLARE_ACCOUNT_ID` | secret | Le compte qui héberge le Worker. |
 | `CF_CUSTOM_DOMAIN` | variable, optionnelle | Un domaine personnalisé déclaré à chaque déploiement. |
 | `CF_WORKER_NAME` | variable, optionnelle | Un nom de Worker autre que `passportsim`. |
+| `DEB_MAINTAINER` | variable, requise pour une release | `Name <email>` : le `Maintainer` des fichiers `.deb` et la ligne `# Maintainer:` du `PKGBUILD`. Une release échoue si elle n'est pas définie. |
 | `DEMO_SITE_URL` | variable, optionnelle | Un site déployé d'où télécharger le firmware de démo (voir plus bas). |
 | `DEMO_BUNDLE_SHA256` | variable, optionnelle | Le SHA-256 du `official.pebundle` de ce site, décompressé : le site le sert compressé en gzip. |
 

@@ -14,9 +14,9 @@ macOS 27 or newer on Apple silicon (`aarch64-apple-darwin`), Windows 10 1903 or 
 ## 1. Get the package
 
 To install a release, run `curl -fsSL https://passportsim.bugs.cc/install.sh | sh` on macOS or
-`irm https://passportsim.bugs.cc/install.ps1 | iex` in PowerShell on Windows; it installs into your
-user directory and prints how to run `passportsim`. To build a package from a checkout instead,
-with no installer and no `PATH` edit:
+Linux, or `irm https://passportsim.bugs.cc/install.ps1 | iex` in PowerShell on Windows; it installs
+into your user directory and prints how to run `passportsim`. To build a package from a checkout
+instead, with no installer and no `PATH` edit:
 
 <!-- quickstart: not-run - it writes into `target/package/`, which the test does itself with its own output directory -->
 
@@ -378,6 +378,57 @@ Without the feature, without a display or when GTK fails to initialize, confirma
 the terminal one-time code; a daemon with no console refuses the flash with `E_PLAN_REFUSED`, as
 macOS without a window server does.
 
+### Install
+
+The `.deb` files, the `PKGBUILD` and the archives come from the
+[releases page](https://github.com/BlackHole1/passportsim/releases). Every Linux package needs
+glibc 2.36 or newer: Debian 12 or newer, Ubuntu 23.04 or newer, or any distribution with
+glibc 2.36+. The `.tar.gz` archives have the same floor.
+
+**The installer**, the same one-liner as macOS. It unpacks into
+`~/.local/lib/passportsim/<version>/` and links `~/.local/bin/passportsim`, with no administrator
+rights:
+
+<!-- quickstart: not-run - it downloads a release and installs it into the user's own directories -->
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+It installs no udev rule: for device access, join group `uucp` (Arch) or `dialout` (Debian and
+Ubuntu), or install the release's `70-passportsim.rules` into `/etc/udev/rules.d/` yourself.
+
+**Debian and Ubuntu.** Each release carries `passportsim_<version>_amd64.deb` and
+`passportsim_<version>_arm64.deb`, listed in `SHA256SUMS.txt`. Install the one for your
+architecture; `apt` pulls `libgtk-4-1`:
+
+<!-- quickstart: not-run - it installs a system package, so it needs the release file and administrator rights -->
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+It writes `/usr/lib/passportsim/` (the package tree), `/usr/bin/passportsim` and
+`/usr/lib/udev/rules.d/70-passportsim.rules`. There is no APT repository: upgrade by installing the
+next release's `.deb`.
+
+**Arch Linux.** Each release carries a rendered `PKGBUILD` for the package `passportsim-bin`
+(depends on `gtk4`); it downloads the release archive and `70-passportsim.rules` and checks their
+SHA-256. Download the `PKGBUILD` into an empty directory, then build and install it:
+
+<!-- quickstart: not-run - it builds and installs a system package from the network -->
+
+```sh
+makepkg -si
+```
+
+It installs the same layout as the `.deb`, plus `/usr/share/licenses/passportsim-bin/LICENSE`.
+
+**The udev rule** installed by both packages tags the Passport's USB Serial/JTAG node (USB ID
+`303a:1001`) with `uaccess`, so the user logged in at the seat can open `/dev/ttyACM<n>` without
+joining `uucp` or `dialout`, and sets `ID_MM_DEVICE_IGNORE=1` so ModemManager does not probe it.
+After installing, unplug and replug the Passport.
+
 To build from source, install the GTK development files and `pkg-config` (Arch `gtk4`, Debian and
 Ubuntu `libgtk-4-dev`) and enable the feature:
 
@@ -397,8 +448,9 @@ Directories, in a package built for Linux:
 | runtime and logs | `~/.passportsim/` |
 
 Real-device flashing (feature `device`) opens only `/dev/ttyACM<n>` ports whose USB ID is
-`303a:1001` (Espressif USB Serial/JTAG); `/dev/ttyUSB*` is refused. The user must be in group
-`uucp` (Arch) or `dialout` (Debian and Ubuntu).
+`303a:1001` (Espressif USB Serial/JTAG); `/dev/ttyUSB*` is refused. The udev rule both packages
+install covers the user logged in at the seat; without it (an `install.sh` install), the user must
+be in group `uucp` (Arch) or `dialout` (Debian and Ubuntu).
 
 ## 10. Next
 

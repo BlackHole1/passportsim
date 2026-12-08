@@ -42,8 +42,11 @@ firmware sur la page.
 Installer la ligne de commande depuis la dernière version publiée :
 
 ```sh
-curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS (Apple silicon)
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS (Apple silicon), Linux
 ```
+
+Sous Debian, Ubuntu et Arch Linux, chaque version publiée fournit aussi un `.deb` et un
+`PKGBUILD` ; voir la [section 9 du guide de démarrage](quickstart.md#9-linux).
 
 ```powershell
 irm https://passportsim.bugs.cc/install.ps1 | iex           # Windows x64 (PowerShell)

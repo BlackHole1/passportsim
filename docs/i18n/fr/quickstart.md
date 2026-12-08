@@ -14,7 +14,7 @@ x64 (`x86_64-pc-windows-msvc`, section 8), et Linux sur x86_64 ou aarch64 avec g
 
 ## 1. Obtenir le paquet
 
-Pour installer une version publiée, lancez `curl -fsSL https://passportsim.bugs.cc/install.sh | sh` sous macOS ou
+Pour installer une version publiée, lancez `curl -fsSL https://passportsim.bugs.cc/install.sh | sh` sous macOS ou Linux, ou
 `irm https://passportsim.bugs.cc/install.ps1 | iex` dans PowerShell sous Windows ; l'installation se
 fait dans votre dossier utilisateur et indique comment lancer `passportsim`. Pour construire un
 paquet depuis une copie du dépôt, sans installeur ni `PATH` à modifier :
@@ -369,6 +369,53 @@ affichage ou si GTK ne s'initialise pas, la confirmation retombe sur le code à 
 terminal ; un démon sans console refuse le flashage avec `E_PLAN_REFUSED`, comme macOS sans serveur
 graphique.
 
+### Installation
+
+Les fichiers `.deb`, le `PKGBUILD` et les archives viennent de la
+[page des releases](https://github.com/BlackHole1/passportsim/releases). Tout paquet Linux demande
+glibc 2.36 ou plus récent : Debian 12 ou plus récent, Ubuntu 23.04 ou plus récent, ou toute
+distribution avec glibc 2.36+. Les archives `.tar.gz` ont le même plancher.
+
+**L'installeur**, la même ligne que sous macOS. Il décompresse dans
+`~/.local/lib/passportsim/<version>/` et crée le lien `~/.local/bin/passportsim`, sans droits
+d'administrateur :
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+Il n'installe aucune règle udev : pour l'accès au périphérique, rejoignez le groupe `uucp` (Arch) ou
+`dialout` (Debian et Ubuntu), ou installez vous-même le `70-passportsim.rules` de la release dans
+`/etc/udev/rules.d/`.
+
+**Debian et Ubuntu.** Chaque release fournit `passportsim_<version>_amd64.deb` et
+`passportsim_<version>_arm64.deb`, listés dans `SHA256SUMS.txt`. Installez celui de votre
+architecture ; `apt` tire `libgtk-4-1` :
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+Il écrit `/usr/lib/passportsim/` (l'arborescence du paquet), `/usr/bin/passportsim` et
+`/usr/lib/udev/rules.d/70-passportsim.rules`. Il n'y a pas de dépôt APT : pour mettre à jour,
+installez le `.deb` de la release suivante.
+
+**Arch Linux.** Chaque release fournit un `PKGBUILD` déjà rendu pour le paquet `passportsim-bin`
+(dépend de `gtk4`) ; il télécharge l'archive de la release et `70-passportsim.rules` et vérifie
+leur SHA-256. Téléchargez le `PKGBUILD` dans un dossier vide, puis construisez et installez :
+
+```sh
+makepkg -si
+```
+
+Il installe la même arborescence que le `.deb`, plus
+`/usr/share/licenses/passportsim-bin/LICENSE`.
+
+**La règle udev** installée par les deux paquets marque le nœud USB Serial/JTAG du Passport (ID USB
+`303a:1001`) avec `uaccess`, pour que l'utilisateur connecté à la session ouvre `/dev/ttyACM<n>`
+sans rejoindre `uucp` ni `dialout`, et définit `ID_MM_DEVICE_IGNORE=1` pour que ModemManager ne le
+sonde pas. Après l'installation, débranchez puis rebranchez le Passport.
+
 Pour construire depuis les sources, installez les fichiers de développement GTK et `pkg-config`
 (`gtk4` sous Arch, `libgtk-4-dev` sous Debian et Ubuntu) et activez la fonctionnalité :
 
@@ -387,7 +434,9 @@ Dossiers, dans un paquet construit pour Linux :
 
 Le flashage d'un appareil réel (fonctionnalité `device`) n'ouvre que les ports `/dev/ttyACM<n>`
 dont l'identifiant USB est `303a:1001` (USB Serial/JTAG d'Espressif) ; `/dev/ttyUSB*` est refusé.
-L'utilisateur doit appartenir au groupe `uucp` (Arch) ou `dialout` (Debian et Ubuntu).
+La règle udev qu'installent les deux paquets couvre l'utilisateur connecté à la session ; sans elle
+(installation par `install.sh`), l'utilisateur doit appartenir au groupe `uucp` (Arch) ou `dialout`
+(Debian et Ubuntu).
 
 ## 10. Pour aller plus loin
 

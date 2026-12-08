@@ -10,7 +10,7 @@ Apple 芯片上的 macOS 27 或更新版本(`aarch64-apple-darwin`)、x64 上的
 
 ## 1. 获取发布包
 
-安装发布版：macOS 上运行 `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`，Windows 上在 PowerShell 中运行 `irm https://passportsim.bugs.cc/install.ps1 | iex`。它安装到用户目录，并说明如何运行 `passportsim`。也可以在源码检出目录中构建发布包，这种方式没有安装程序，也不需要修改 `PATH`：
+安装发布版：macOS 和 Linux 上运行 `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`，Windows 上在 PowerShell 中运行 `irm https://passportsim.bugs.cc/install.ps1 | iex`。它安装到用户目录，并说明如何运行 `passportsim`。也可以在源码检出目录中构建发布包，这种方式没有安装程序，也不需要修改 `PATH`：
 
 ```sh
 cargo run -q -p xtask -- package --target aarch64-apple-darwin
@@ -265,6 +265,36 @@ Get-ChildItem -Recurse | Unblock-File
 
 Linux 发布包面向 `x86_64-unknown-linux-gnu` 和 `aarch64-unknown-linux-gnu` 构建，启用 `gtk` 特性。运行时需要 libgtk-4，仅用于烧录确认对话框：Arch 上运行 `pacman -S gtk4`，Debian 和 Ubuntu 上运行 `apt install libgtk-4-1`。对话框在 Wayland 和 X11 上都能工作。没有该特性、没有显示环境或 GTK 初始化失败时，确认会回退到终端的一次性代码；没有控制台的守护进程会以 `E_PLAN_REFUSED` 拒绝烧录，与没有窗口服务器的 macOS 相同。
 
+### 安装
+
+`.deb` 文件、`PKGBUILD` 和压缩包来自[发布页](https://github.com/BlackHole1/passportsim/releases)。所有 Linux 发布包都需要 glibc 2.36 或更新版本：Debian 12 或更新版本、Ubuntu 23.04 或更新版本，或任何使用 glibc 2.36+ 的发行版。`.tar.gz` 压缩包也有同样的最低要求。
+
+**安装脚本**，与 macOS 相同的一行命令。它解压到 `~/.local/lib/passportsim/<version>/`，并链接 `~/.local/bin/passportsim`(无需管理员权限)：
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+它不安装 udev 规则：访问设备时，加入 `uucp`(Arch)或 `dialout`(Debian 和 Ubuntu)组，或自行把发布版中的 `70-passportsim.rules` 安装到 `/etc/udev/rules.d/`。
+
+**Debian 和 Ubuntu。** 每个发布版包含 `passportsim_<version>_amd64.deb` 和 `passportsim_<version>_arm64.deb`，列在 `SHA256SUMS.txt` 中。安装对应架构的包；`apt` 会拉取 `libgtk-4-1`：
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+它写入 `/usr/lib/passportsim/`(发布包目录树)、`/usr/bin/passportsim` 和 `/usr/lib/udev/rules.d/70-passportsim.rules`。没有 APT 仓库：安装下一个发布版的 `.deb` 即可升级。
+
+**Arch Linux。** 每个发布版包含为 `passportsim-bin` 包渲染好的 `PKGBUILD`(依赖 `gtk4`)；它会下载发布版压缩包和 `70-passportsim.rules`，并校验两者的 SHA-256。把 `PKGBUILD` 下载到一个空目录中，然后构建并安装：
+
+```sh
+makepkg -si
+```
+
+它安装与 `.deb` 相同的布局，另外还有 `/usr/share/licenses/passportsim-bin/LICENSE`。
+
+**udev 规则**由两个包安装，它用 `uaccess` 标记 Passport 的 USB Serial/JTAG 节点(USB ID `303a:1001`)，使本地登录的用户无需加入 `uucp` 或 `dialout` 即可打开 `/dev/ttyACM<n>`，并设置 `ID_MM_DEVICE_IGNORE=1`，让 ModemManager 不去探测它。安装后，请拔下并重新插上 Passport。
+
 从源码构建时，安装 GTK 开发文件和 `pkg-config`(Arch 为 `gtk4`，Debian 和 Ubuntu 为 `libgtk-4-dev`)，并启用该特性：
 
 ```sh
@@ -280,7 +310,7 @@ Linux 发布包中的目录：
 | 缓存 | `$XDG_CACHE_HOME/passportsim/`(默认 `~/.cache/passportsim/`) |
 | 运行时和日志 | `~/.passportsim/` |
 
-真机烧录(启用 `device` 特性)只会打开 USB ID 为 `303a:1001`(Espressif USB Serial/JTAG)的 `/dev/ttyACM<n>` 端口；`/dev/ttyUSB*` 会被拒绝。用户必须属于 `uucp`(Arch)或 `dialout`(Debian 和 Ubuntu)组。
+真机烧录(启用 `device` 特性)只会打开 USB ID 为 `303a:1001`(Espressif USB Serial/JTAG)的 `/dev/ttyACM<n>` 端口；`/dev/ttyUSB*` 会被拒绝。两个包安装的 udev 规则覆盖本地登录的用户，因此只有用 `install.sh` 安装后才需要加入组：Arch 为 `uucp`，Debian 和 Ubuntu 为 `dialout`。
 
 ## 10. 下一步
 

@@ -37,8 +37,10 @@
 从最新发布版安装命令行：
 
 ```sh
-curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple 芯片)
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple 芯片)、Linux
 ```
+
+在 Debian、Ubuntu 和 Arch Linux 上，每个发布版还附带 `.deb` 和 `PKGBUILD`，见[快速上手第 9 节](quickstart.md#9-linux)。
 
 ```powershell
 irm https://passportsim.bugs.cc/install.ps1 | iex           # Windows x64(PowerShell)

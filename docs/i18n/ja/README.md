@@ -37,8 +37,10 @@
 最新リリースから CLI をインストールするには：
 
 ```sh
-curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple シリコン)
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple シリコン)、Linux
 ```
+
+Debian、Ubuntu、Arch Linux 向けに、各リリースには `.deb` と `PKGBUILD` も付いています。[クイックスタート 9 節](quickstart.md#9-linux)を参照してください。
 
 ```powershell
 irm https://passportsim.bugs.cc/install.ps1 | iex           # Windows x64(PowerShell)

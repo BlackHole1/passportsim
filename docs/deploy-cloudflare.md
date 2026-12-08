@@ -91,7 +91,7 @@ Workflows in `.github/workflows/`:
 |---|---|---|
 | `pr-check.yml` | pull requests, pushes to `main` | `cargo xtask ci t0` on macOS, Windows and Linux, split by `--group` into parallel jobs, and the page's type checks and Playwright tests (Chromium, Firefox, WebKit) on macOS. Runners have no firmware corpus, so corpus tests report SKIPPED-CORPUS. |
 | `deploy-web.yml` | by hand, or from `release.yml` | Packages the web bundle on macOS, deploys it with `wrangler deploy` and checks the live site. |
-| `release.yml` | by hand, from the Actions tab | Computes the next version from the `v*` tags (or takes the one given), packages macOS arm64, Windows x64 and Linux x86_64/aarch64 as that version, tags the commit, publishes a GitHub Release with generated notes, the archives and `SHA256SUMS.txt`, then deploys the web bundle. |
+| `release.yml` | by hand, from the Actions tab | Computes the next version from the `v*` tags (or takes the one given), packages macOS arm64, Windows x64 and Linux x86_64/aarch64 as that version, tags the commit, publishes a GitHub Release with generated notes, the archives, `passportsim_<version>_amd64.deb`, `passportsim_<version>_arm64.deb`, `70-passportsim.rules`, `PKGBUILD` and `SHA256SUMS.txt`, then deploys the web bundle. |
 
 Repository settings (Settings, Secrets and variables, Actions; the secrets may live on the
 `production` environment instead):
@@ -102,6 +102,7 @@ Repository settings (Settings, Secrets and variables, Actions; the secrets may l
 | `CLOUDFLARE_ACCOUNT_ID` | secret | The account the Worker lives in. |
 | `CF_CUSTOM_DOMAIN` | variable, optional | A custom domain to declare on every deploy. |
 | `CF_WORKER_NAME` | variable, optional | A Worker name other than `passportsim`. |
+| `DEB_MAINTAINER` | variable, required for a release | `Name <email>`: the `Maintainer` of the `.deb` files and the `# Maintainer:` line of the `PKGBUILD`. A release fails when it is unset. |
 | `DEMO_SITE_URL` | variable, optional | A deployed site to download the demo firmware from (below). |
 | `DEMO_BUNDLE_SHA256` | variable, optional | The SHA-256 of that site's `official.pebundle`, uncompressed: the site serves it gzip-compressed. |
 
