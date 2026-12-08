@@ -198,7 +198,7 @@ Main thread (React)          Emulator Worker (wasm core)           AudioWorklet
 
 ## 打包
 
-`cargo xtask package --target <triple>` 为每种主机构建一个自包含的可执行文件：`passportsim-<version>-macos-arm64.tar.gz`、`passportsim-<version>-windows-x64.zip`，以及每个 Linux 目标一个压缩包(`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`，启用 `gtk` 特性)。可执行文件内嵌网页、同一提交的 wasm 核心、schema、智能体技能、内置 ROM 和预构建的演示固件；内嵌的 payload 在不同主机上逐字节相同，其哈希记录在发布包回执中。Windows 构建静态链接 CRT，并内嵌一个声明长路径支持和 UTF-8 代码页的清单；如果可执行文件导入了 Visual C++ 运行库，发布包检查会失败。同一命令还会写出静态网页包及其 Cloudflare Workers 项目(`docs/deploy-cloudflare.md`)。
+`cargo xtask package --target <triple>` 为每种主机构建一个自包含的可执行文件：`passportsim-<version>-macos-arm64.tar.gz`、`passportsim-<version>-windows-x64.zip`，以及每个 Linux 目标一个压缩包(`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`，使用默认特性)。可执行文件内嵌网页、同一提交的 wasm 核心、schema、智能体技能、内置 ROM 和预构建的演示固件；内嵌的 payload 在不同主机上逐字节相同，其哈希记录在发布包回执中。Windows 构建静态链接 CRT，并内嵌一个声明长路径支持和 UTF-8 代码页的清单；如果可执行文件导入了 Visual C++ 运行库，发布包检查会失败。同一命令还会写出静态网页包及其 Cloudflare Workers 项目(`docs/deploy-cloudflare.md`)。
 
 ## 安全
 

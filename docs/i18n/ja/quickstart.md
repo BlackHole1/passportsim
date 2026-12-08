@@ -263,7 +263,7 @@ Get-ChildItem -Recurse | Unblock-File
 
 ## 9. Linux
 
-Linux のパッケージは `x86_64-unknown-linux-gnu` と `aarch64-unknown-linux-gnu` 向けに、フィーチャー `gtk` を有効にしてビルドします。実行時には libgtk-4 が必要で、使うのは書き込みの確認ダイアログだけです。Arch では `pacman -S gtk4`、Debian と Ubuntu では `apt install libgtk-4-1` を実行します。ダイアログは Wayland と X11 の両方で動きます。フィーチャーがない場合、ディスプレイがない場合、GTK の初期化に失敗した場合は、確認はターミナルのワンタイムコードに戻ります。コンソールのないデーモンは、ウィンドウサーバーのない macOS と同様に、`E_PLAN_REFUSED` で書き込みを拒否します。
+Linux のパッケージは `x86_64-unknown-linux-gnu` と `aarch64-unknown-linux-gnu` 向けに、既定のフィーチャーでビルドします(macOS と Windows のパッケージと同じ)。必要とするのは glibc 2.34 以降だけで、GTK は不要です。リリースのパッケージができないのは実機への書き込みだけです。フィーチャー `device` なしでビルドしているためで、ソースからのビルドなら、後述する GTK4 の確認ダイアログと一緒に有効にできます。
 
 ### インストール
 
@@ -277,7 +277,7 @@ curl -fsSL https://passportsim.bugs.cc/install.sh | sh
 
 udev ルールはインストールしません。デバイスにアクセスするには `uucp`(Arch)または `dialout`(Debian と Ubuntu)グループに入るか、リリースの `70-passportsim.rules` を自分で `/etc/udev/rules.d/` に入れます。
 
-**Debian と Ubuntu。** 各リリースには `passportsim_<version>_amd64.deb` と `passportsim_<version>_arm64.deb` が含まれ、`SHA256SUMS.txt` に記載されています。アーキテクチャに合うものをインストールします(`apt` が `libgtk-4-1` を取得します)：
+**Debian と Ubuntu。** 各リリースには `passportsim_<version>_amd64.deb` と `passportsim_<version>_arm64.deb` が含まれ、`SHA256SUMS.txt` に記載されています。アーキテクチャに合うものをインストールします(依存はどのシステムにもある `libc6` と `libgcc-s1` だけです)：
 
 ```sh
 sudo apt install ./passportsim_<version>_amd64.deb
@@ -285,7 +285,7 @@ sudo apt install ./passportsim_<version>_amd64.deb
 
 `/usr/lib/passportsim/`(パッケージのツリー)、`/usr/bin/passportsim`、`/usr/lib/udev/rules.d/70-passportsim.rules` を書き込みます。APT リポジトリはないため、更新は次のリリースの `.deb` をインストールします。
 
-**Arch Linux。** 各リリースには `passportsim-bin` パッケージ用にレンダリング済みの `PKGBUILD` が含まれます(依存は `gtk4`)。リリースのアーカイブと `70-passportsim.rules` をダウンロードし、それぞれの SHA-256 を確認します。空のディレクトリに `PKGBUILD` をダウンロードし、ビルドしてインストールします：
+**Arch Linux。** 各リリースには `passportsim-bin` パッケージ用にレンダリング済みの `PKGBUILD` が含まれます(依存は `glibc` と `gcc-libs` だけ)。リリースのアーカイブと `70-passportsim.rules` をダウンロードし、それぞれの SHA-256 を確認します。空のディレクトリに `PKGBUILD` をダウンロードし、ビルドしてインストールします：
 
 ```sh
 makepkg -si
@@ -295,10 +295,10 @@ makepkg -si
 
 **udev ルール**は両方のパッケージがインストールし、Passport の USB Serial/JTAG ノード(USB ID `303a:1001`)を `uaccess` でタグ付けします。これにより、ログインしているユーザーは `uucp` や `dialout` に入らなくても `/dev/ttyACM<n>` を開けます。また `ID_MM_DEVICE_IGNORE=1` を設定し、ModemManager がそれを調べないようにします。インストール後、Passport を抜き差ししてください。
 
-ソースからビルドするには、GTK の開発ファイルと `pkg-config` を入れ(Arch は `gtk4`、Debian と Ubuntu は `libgtk-4-dev`)、フィーチャーを有効にします：
+ソースからビルドするには、`cargo build -p pemu-cli --release --features gtk,pemu-host/device` で実機への書き込みと GTK4 の確認ダイアログを有効にします。先に GTK の開発ファイルと `pkg-config` を入れます(Arch は `gtk4`、Debian と Ubuntu は `libgtk-4-dev`)。ダイアログは Wayland と X11 の両方で動きます。フィーチャー `gtk` がない場合、ディスプレイがない場合、GTK の初期化に失敗した場合は、確認はターミナルのワンタイムコードに戻ります。コンソールのないデーモンは `E_PLAN_REFUSED` で書き込みを拒否します。
 
 ```sh
-cargo build -p pemu-cli --features gtk
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
 ```
 
 Linux 向けにビルドしたパッケージのディレクトリ：

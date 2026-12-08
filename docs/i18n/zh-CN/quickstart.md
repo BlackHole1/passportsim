@@ -263,7 +263,7 @@ Get-ChildItem -Recurse | Unblock-File
 
 ## 9. Linux
 
-Linux 发布包面向 `x86_64-unknown-linux-gnu` 和 `aarch64-unknown-linux-gnu` 构建，启用 `gtk` 特性。运行时需要 libgtk-4，仅用于烧录确认对话框：Arch 上运行 `pacman -S gtk4`，Debian 和 Ubuntu 上运行 `apt install libgtk-4-1`。对话框在 Wayland 和 X11 上都能工作。没有该特性、没有显示环境或 GTK 初始化失败时，确认会回退到终端的一次性代码；没有控制台的守护进程会以 `E_PLAN_REFUSED` 拒绝烧录，与没有窗口服务器的 macOS 相同。
+Linux 发布包面向 `x86_64-unknown-linux-gnu` 和 `aarch64-unknown-linux-gnu` 构建，使用默认特性，与 macOS 和 Windows 发布包相同：只需要 glibc 2.34 或更新版本，不需要 GTK。发布包唯一不能做的是烧录真实设备，因为构建时没有启用 `device` 特性；源码构建可以加上它，以及下文所述的 GTK4 确认对话框。
 
 ### 安装
 
@@ -277,7 +277,7 @@ curl -fsSL https://passportsim.bugs.cc/install.sh | sh
 
 它不安装 udev 规则：访问设备时，加入 `uucp`(Arch)或 `dialout`(Debian 和 Ubuntu)组，或自行把发布版中的 `70-passportsim.rules` 安装到 `/etc/udev/rules.d/`。
 
-**Debian 和 Ubuntu。** 每个发布版包含 `passportsim_<version>_amd64.deb` 和 `passportsim_<version>_arm64.deb`，列在 `SHA256SUMS.txt` 中。安装对应架构的包；`apt` 会拉取 `libgtk-4-1`：
+**Debian 和 Ubuntu。** 每个发布版包含 `passportsim_<version>_amd64.deb` 和 `passportsim_<version>_arm64.deb`，列在 `SHA256SUMS.txt` 中。安装对应架构的包(只依赖所有系统都有的 `libc6` 和 `libgcc-s1`)：
 
 ```sh
 sudo apt install ./passportsim_<version>_amd64.deb
@@ -285,7 +285,7 @@ sudo apt install ./passportsim_<version>_amd64.deb
 
 它写入 `/usr/lib/passportsim/`(发布包目录树)、`/usr/bin/passportsim` 和 `/usr/lib/udev/rules.d/70-passportsim.rules`。没有 APT 仓库：安装下一个发布版的 `.deb` 即可升级。
 
-**Arch Linux。** 每个发布版包含为 `passportsim-bin` 包渲染好的 `PKGBUILD`(依赖 `gtk4`)；它会下载发布版压缩包和 `70-passportsim.rules`，并校验两者的 SHA-256。把 `PKGBUILD` 下载到一个空目录中，然后构建并安装：
+**Arch Linux。** 每个发布版包含为 `passportsim-bin` 包渲染好的 `PKGBUILD`(只依赖 `glibc` 和 `gcc-libs`)；它会下载发布版压缩包和 `70-passportsim.rules`，并校验两者的 SHA-256。把 `PKGBUILD` 下载到一个空目录中，然后构建并安装：
 
 ```sh
 makepkg -si
@@ -295,10 +295,10 @@ makepkg -si
 
 **udev 规则**由两个包安装，它用 `uaccess` 标记 Passport 的 USB Serial/JTAG 节点(USB ID `303a:1001`)，使本地登录的用户无需加入 `uucp` 或 `dialout` 即可打开 `/dev/ttyACM<n>`，并设置 `ID_MM_DEVICE_IGNORE=1`，让 ModemManager 不去探测它。安装后，请拔下并重新插上 Passport。
 
-从源码构建时，安装 GTK 开发文件和 `pkg-config`(Arch 为 `gtk4`，Debian 和 Ubuntu 为 `libgtk-4-dev`)，并启用该特性：
+从源码构建时，`cargo build -p pemu-cli --release --features gtk,pemu-host/device` 启用真实设备烧录和 GTK4 确认对话框；先安装 GTK 开发文件和 `pkg-config`(Arch 为 `gtk4`，Debian 和 Ubuntu 为 `libgtk-4-dev`)。对话框在 Wayland 和 X11 上都能工作。没有 `gtk` 特性、没有显示环境或 GTK 初始化失败时，确认会回退到终端的一次性代码；没有控制台的守护进程会以 `E_PLAN_REFUSED` 拒绝烧录。
 
 ```sh
-cargo build -p pemu-cli --features gtk
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
 ```
 
 Linux 发布包中的目录：

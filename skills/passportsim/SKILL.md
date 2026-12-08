@@ -30,8 +30,7 @@ Nothing else runs the CLI.
    - Windows x64 (PowerShell): `irm https://passportsim.bugs.cc/install.ps1 | iex`
    - Linux: prefer the release's distribution package — Debian and Ubuntu:
      `sudo apt install ./passportsim_<version>_amd64.deb`; Arch: `makepkg -si` on the release's
-     `PKGBUILD` in an empty directory. Both need glibc 2.34+; `apt` pulls `libgtk-4-1` and the
-     `PKGBUILD` depends on `gtk4`. Fall back to the same `curl -fsSL
+     `PKGBUILD` in an empty directory. Both need glibc 2.34+ only. Fall back to the same `curl -fsSL
      https://passportsim.bugs.cc/install.sh | sh` one-liner, which installs no udev rule.
 
    Both installers download the latest release from GitHub, check its SHA-256 against the
@@ -46,8 +45,8 @@ Nothing else runs the CLI.
    with its line in `SHA256SUMS.txt`, unpack it, and add the unpacked directory to `PATH`. On
    macOS, clear the quarantine flag of an archive a browser downloaded:
    `xattr -dr com.apple.quarantine <directory>`.
-   The Linux binary uses libgtk-4 for the flash confirmation dialog; without it, confirmation
-   falls back to the terminal one-time code.
+   A Linux release binary does not flash real devices: that needs a source build with features
+   `gtk,pemu-host/device` and the GTK development files.
 4. On another host, say that the CLI does not run there. The browser version at
    <https://passportsim.bugs.cc> needs no install, but this skill cannot drive it.
 

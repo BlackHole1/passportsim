@@ -198,7 +198,7 @@ Main thread (React)          Emulator Worker (wasm core)           AudioWorklet
 
 ## パッケージ
 
-`cargo xtask package --target <triple>` は、ホストごとに自己完結した 1 つのバイナリを作ります：`passportsim-<version>-macos-arm64.tar.gz`、`passportsim-<version>-windows-x64.zip`、そして Linux の対象ごとのアーカイブ(`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`、フィーチャー `gtk`)です。バイナリには、Web ページ、同じコミットの wasm コア、スキーマ、スキル、同梱の ROM、ビルド済みのデモが埋め込まれます。埋め込まれたペイロードはホスト間でバイト単位で同一で、そのハッシュはパッケージのレシートにあります。Windows のビルドは CRT を静的リンクし、長いパスへの対応と UTF-8 コードページを宣言するマニフェストを埋め込みます。バイナリが Visual C++ ランタイムをインポートしているとパッケージのチェックが失敗します。同じコマンドで静的な Web バンドルと、そのための Cloudflare Workers プロジェクトも書き出します([deploy-cloudflare.md](deploy-cloudflare.md))。
+`cargo xtask package --target <triple>` は、ホストごとに自己完結した 1 つのバイナリを作ります：`passportsim-<version>-macos-arm64.tar.gz`、`passportsim-<version>-windows-x64.zip`、そして Linux の対象ごとのアーカイブ(`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`、既定のフィーチャー)です。バイナリには、Web ページ、同じコミットの wasm コア、スキーマ、スキル、同梱の ROM、ビルド済みのデモが埋め込まれます。埋め込まれたペイロードはホスト間でバイト単位で同一で、そのハッシュはパッケージのレシートにあります。Windows のビルドは CRT を静的リンクし、長いパスへの対応と UTF-8 コードページを宣言するマニフェストを埋め込みます。バイナリが Visual C++ ランタイムをインポートしているとパッケージのチェックが失敗します。同じコマンドで静的な Web バンドルと、そのための Cloudflare Workers プロジェクトも書き出します([deploy-cloudflare.md](deploy-cloudflare.md))。
 
 ## セキュリティ
 

@@ -371,12 +371,11 @@ To move all of them, set `PASSPORTSIM_HOME=<dir>`.
 
 ## 9. Linux
 
-The Linux package is built for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` with
-feature `gtk`. It needs libgtk-4 at run time, only for the flash confirmation dialog: `pacman -S
-gtk4` on Arch, `apt install libgtk-4-1` on Debian and Ubuntu. The dialog works on Wayland and X11.
-Without the feature, without a display or when GTK fails to initialize, confirmation falls back to
-the terminal one-time code; a daemon with no console refuses the flash with `E_PLAN_REFUSED`, as
-macOS without a window server does.
+The Linux package is built for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` with the
+default features, like the macOS and Windows packages: it needs glibc 2.34 or newer and no GTK.
+Real-device flashing is the one thing a release package does not do, because it is built without
+feature `device`; a source build can add it, together with the GTK4 confirmation dialog described
+below.
 
 ### Install
 
@@ -400,7 +399,7 @@ Ubuntu), or install the release's `70-passportsim.rules` into `/etc/udev/rules.d
 
 **Debian and Ubuntu.** Each release carries `passportsim_<version>_amd64.deb` and
 `passportsim_<version>_arm64.deb`, listed in `SHA256SUMS.txt`. Install the one for your
-architecture; `apt` pulls `libgtk-4-1`:
+architecture; it depends only on `libc6` and `libgcc-s1`, which every system has:
 
 <!-- quickstart: not-run - it installs a system package, so it needs the release file and administrator rights -->
 
@@ -413,8 +412,9 @@ It writes `/usr/lib/passportsim/` (the package tree), `/usr/bin/passportsim` and
 next release's `.deb`.
 
 **Arch Linux.** Each release carries a rendered `PKGBUILD` for the package `passportsim-bin`
-(depends on `gtk4`); it downloads the release archive and `70-passportsim.rules` and checks their
-SHA-256. Download the `PKGBUILD` into an empty directory, then build and install it:
+(depends only on `glibc` and `gcc-libs`); it downloads the release archive and
+`70-passportsim.rules` and checks their SHA-256. Download the `PKGBUILD` into an empty directory,
+then build and install it:
 
 <!-- quickstart: not-run - it builds and installs a system package from the network -->
 
@@ -429,13 +429,17 @@ It installs the same layout as the `.deb`, plus `/usr/share/licenses/passportsim
 joining `uucp` or `dialout`, and sets `ID_MM_DEVICE_IGNORE=1` so ModemManager does not probe it.
 After installing, unplug and replug the Passport.
 
-To build from source, install the GTK development files and `pkg-config` (Arch `gtk4`, Debian and
-Ubuntu `libgtk-4-dev`) and enable the feature:
+To build from source, `cargo build -p pemu-cli --release --features gtk,pemu-host/device` enables
+real-device flashing and the GTK4 confirmation dialog; install the GTK development files and
+`pkg-config` first (Arch `gtk4`, Debian and Ubuntu `libgtk-4-dev`). The dialog works on Wayland and
+X11. Without feature `gtk`, without a display or when GTK fails to initialize, confirmation falls
+back to the terminal one-time code; a daemon with no console refuses the flash with
+`E_PLAN_REFUSED`.
 
 <!-- quickstart: not-run - it builds the workspace into the checkout's `target/` -->
 
 ```sh
-cargo build -p pemu-cli --features gtk
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
 ```
 
 Directories, in a package built for Linux:

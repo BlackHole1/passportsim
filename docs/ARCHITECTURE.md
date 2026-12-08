@@ -357,13 +357,13 @@ Main thread (React)          Emulator Worker (wasm core)           AudioWorklet
 
 `cargo xtask package --target <triple>` builds one self-contained binary per host:
 `passportsim-<version>-macos-arm64.tar.gz`, `passportsim-<version>-windows-x64.zip` and one Linux
-archive per target (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, built with feature
-`gtk`). The binary embeds the web page, the wasm core of the same commit, the schemas, the skill,
-the bundled ROMs and the prebuilt demo; the embedded payload is byte-identical across hosts and its
-hash is in the package receipt. Windows builds link statically against the CRT and embed a manifest
-declaring long-path awareness and the UTF-8 code page; the package check fails if the binary imports
-the Visual C++ runtime. The same command writes a static web bundle and a Cloudflare Workers project
-for it (`docs/deploy-cloudflare.md`).
+archive per target (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, built with the
+default features). The binary embeds the web page, the wasm core of the same commit, the schemas,
+the skill, the bundled ROMs and the prebuilt demo; the embedded payload is byte-identical across
+hosts and its hash is in the package receipt. Windows builds link statically against the CRT and
+embed a manifest declaring long-path awareness and the UTF-8 code page; the package check fails if
+the binary imports the Visual C++ runtime. The same command writes a static web bundle and a
+Cloudflare Workers project for it (`docs/deploy-cloudflare.md`).
 
 ## Security
 

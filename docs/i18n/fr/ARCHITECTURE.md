@@ -407,8 +407,8 @@ Main thread (React)          Emulator Worker (wasm core)           AudioWorklet
 
 `cargo xtask package --target <triple>` construit un exécutable autonome par hôte :
 `passportsim-<version>-macos-arm64.tar.gz`, `passportsim-<version>-windows-x64.zip` et une archive
-Linux par cible (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, avec la fonctionnalité
-`gtk`). L'exécutable intègre la page web, le cœur wasm du même commit, les schémas, la compétence,
+Linux par cible (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, avec les fonctionnalités
+par défaut). L'exécutable intègre la page web, le cœur wasm du même commit, les schémas, la compétence,
 les ROM fournies et la démo précompilée ; le payload intégré est identique à l'octet près d'un hôte
 à l'autre et son empreinte figure dans le reçu du paquet. Les builds Windows lient le CRT de façon
 statique et intègrent un manifeste qui déclare la prise en charge des chemins longs et la page de

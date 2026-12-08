@@ -362,12 +362,10 @@ Les rôles de dossiers viennent des dossiers connus de Windows (known folders), 
 ## 9. Linux
 
 Le paquet Linux est construit pour `x86_64-unknown-linux-gnu` et `aarch64-unknown-linux-gnu` avec
-la fonctionnalité `gtk`. Il a besoin de libgtk-4 à l'exécution, uniquement pour la boîte de dialogue
-de confirmation du flashage : `pacman -S gtk4` sous Arch, `apt install libgtk-4-1` sous Debian et
-Ubuntu. La boîte de dialogue fonctionne sous Wayland et sous X11. Sans la fonctionnalité, sans
-affichage ou si GTK ne s'initialise pas, la confirmation retombe sur le code à usage unique du
-terminal ; un démon sans console refuse le flashage avec `E_PLAN_REFUSED`, comme macOS sans serveur
-graphique.
+les fonctionnalités par défaut, comme les paquets macOS et Windows : il demande glibc 2.34 ou plus
+récent et pas GTK. Le flashage d'un appareil réel est la seule chose qu'un paquet de release ne fait
+pas, car il est construit sans la fonctionnalité `device` ; une construction depuis les sources peut
+l'ajouter, avec la boîte de dialogue de confirmation GTK4 décrite plus bas.
 
 ### Installation
 
@@ -390,7 +388,7 @@ Il n'installe aucune règle udev : pour l'accès au périphérique, rejoignez le
 
 **Debian et Ubuntu.** Chaque release fournit `passportsim_<version>_amd64.deb` et
 `passportsim_<version>_arm64.deb`, listés dans `SHA256SUMS.txt`. Installez celui de votre
-architecture ; `apt` tire `libgtk-4-1` :
+architecture ; il ne dépend que de `libc6` et `libgcc-s1`, présents sur tout système :
 
 ```sh
 sudo apt install ./passportsim_<version>_amd64.deb
@@ -401,8 +399,9 @@ Il écrit `/usr/lib/passportsim/` (l'arborescence du paquet), `/usr/bin/passport
 installez le `.deb` de la release suivante.
 
 **Arch Linux.** Chaque release fournit un `PKGBUILD` déjà rendu pour le paquet `passportsim-bin`
-(dépend de `gtk4`) ; il télécharge l'archive de la release et `70-passportsim.rules` et vérifie
-leur SHA-256. Téléchargez le `PKGBUILD` dans un dossier vide, puis construisez et installez :
+(ne dépend que de `glibc` et `gcc-libs`) ; il télécharge l'archive de la release et
+`70-passportsim.rules` et vérifie leur SHA-256. Téléchargez le `PKGBUILD` dans un dossier vide,
+puis construisez et installez :
 
 ```sh
 makepkg -si
@@ -416,11 +415,16 @@ Il installe la même arborescence que le `.deb`, plus
 sans rejoindre `uucp` ni `dialout`, et définit `ID_MM_DEVICE_IGNORE=1` pour que ModemManager ne le
 sonde pas. Après l'installation, débranchez puis rebranchez le Passport.
 
-Pour construire depuis les sources, installez les fichiers de développement GTK et `pkg-config`
-(`gtk4` sous Arch, `libgtk-4-dev` sous Debian et Ubuntu) et activez la fonctionnalité :
+Pour construire depuis les sources, `cargo build -p pemu-cli --release --features
+gtk,pemu-host/device` active le flashage d'un appareil réel et la boîte de dialogue de confirmation
+GTK4 ; installez d'abord les fichiers de développement GTK et `pkg-config` (`gtk4` sous Arch,
+`libgtk-4-dev` sous Debian et Ubuntu). La boîte de dialogue fonctionne sous Wayland et sous X11.
+Sans la fonctionnalité `gtk`, sans affichage ou si GTK ne s'initialise pas, la confirmation retombe
+sur le code à usage unique du terminal ; un démon sans console refuse le flashage avec
+`E_PLAN_REFUSED`.
 
 ```sh
-cargo build -p pemu-cli --features gtk
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
 ```
 
 Dossiers, dans un paquet construit pour Linux :
