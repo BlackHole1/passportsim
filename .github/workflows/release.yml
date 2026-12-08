@@ -6,8 +6,8 @@ name: Release
 # the Linux .deb files, the udev rule, an Arch PKGBUILD and their SHA-256 sums, then deploys the
 # released web bundle. Nothing is committed: the version is applied inside each runner by
 # `cargo xtask package --version`. The Windows package takes the wasm core and the demo from the
-# macOS package (`--payload-from`), so both carry one payload; the two Linux packages carry their
-# own, built on their own host in a Debian 12 container, so they need glibc 2.36 or newer.
+# macOS package (`--payload-from`), so both carry one payload; the Linux packages carry their own,
+# built by linux-packages.yml in a Debian 12 container, so they need glibc 2.36 or newer.
 # The repository variable DEB_MAINTAINER (`Name <email>`) names the .deb and PKGBUILD maintainer.
 
 on:
@@ -179,103 +179,11 @@ jobs:
           if-no-files-found: error
 
   linux:
-    name: Package Linux ${{ matrix.arch }}
+    name: Package Linux
     needs: version
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: ubuntu-latest
-            arch: x86_64
-            deb_arch: amd64
-            target: x86_64-unknown-linux-gnu
-          - runner: ubuntu-24.04-arm
-            arch: aarch64
-            deb_arch: arm64
-            target: aarch64-unknown-linux-gnu
-    runs-on: ${{ matrix.runner }}
-    # Debian 12 (bookworm): the packages need the glibc they were linked against, so building here
-    # sets the floor at glibc 2.36 instead of the runner image's.
-    container: debian:bookworm
-    timeout-minutes: 120
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
-      TARGET: ${{ matrix.target }}
-      ARCH: ${{ matrix.arch }}
-      DEB_ARCH: ${{ matrix.deb_arch }}
-      DEB_MAINTAINER: ${{ vars.DEB_MAINTAINER }}
-      # Relative to the workspace and under the ignored `target/`: in a container job
-      # `runner.temp` names the host's path, and an untracked output would dirty the checkout.
-      OUT: target/release-package
-    steps:
-      # Before the checkout, so it is a git checkout (the receipt records a clean commit). The
-      # package's `--features gtk` links GTK4, so its headers are needed here, and libgtk-4 is a
-      # runtime dependency of the installed package.
-      - name: Install the build tools and rustup
-        run: |
-          apt-get update
-          apt-get install --yes --no-install-recommends ca-certificates curl git build-essential \
-            pkg-config libgtk-4-dev jq unzip xz-utils openssl
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
-            sh -s -- -y --profile minimal --default-toolchain none
-          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-
-      # The workspace belongs to the runner's user, the container runs as root.
-      - name: Trust the checkout
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - uses: ./.github/actions/setup
-        with:
-          cache-key: package
-          save-cache: "false"
-
-      - id: demo
-        uses: ./.github/actions/fetch-demo
-        with:
-          url: ${{ vars.DEMO_SITE_URL }}
-          sha256: ${{ vars.DEMO_BUNDLE_SHA256 }}
-
-      - name: cargo xtask package
-        env:
-          DEMO_DIR: ${{ steps.demo.outputs.dir }}
-        run: |
-          args=(--target "$TARGET" --out "$GITHUB_WORKSPACE/$OUT" --version "$VERSION")
-          if [ -n "$DEMO_DIR" ]; then args+=(--demo "$DEMO_DIR"); fi
-          cargo xtask package "${args[@]}"
-
-      - name: Check the package is the clean commit at the release version
-        run: |
-          package="$OUT/passportsim-$VERSION-linux-$ARCH"
-          jq -e --arg v "$VERSION" '.version == $v and .dirty == false and .payload.embedded == true' \
-            "$package/receipt.json" > /dev/null || {
-            echo "::error::the receipt records another version, a dirty checkout or a binary without its payload"
-            exit 1
-          }
-          reported=$("$package/passportsim" --version)
-          echo "$reported"
-          [[ "$reported" == *" $VERSION"* ]] || { echo "::error::the binary reports another version"; exit 1; }
-
-      - name: Build the .deb and install it here
-        run: |
-          packaging/debian/build-deb.sh "$OUT/passportsim-$VERSION-linux-$ARCH" "$VERSION" "$DEB_ARCH" "$OUT"
-          apt-get install --yes "./$OUT/passportsim_${VERSION}_${DEB_ARCH}.deb"
-          reported=$(/usr/bin/passportsim --version)
-          echo "$reported"
-          [[ "$reported" == *" $VERSION"* ]] || { echo "::error::the installed .deb reports another version"; exit 1; }
-
-      # The web bundle comes from the macOS job only: one name per file in the merged release.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: package-linux-${{ matrix.arch }}
-          path: |
-            target/release-package/passportsim-*-linux-${{ matrix.arch }}.tar.gz
-            target/release-package/passportsim_*_${{ matrix.deb_arch }}.deb
-          if-no-files-found: error
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
 
   release:
     name: Tag and publish the GitHub Release
@@ -297,6 +205,12 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # The udev rule and the PKGBUILD linux-packages.yml rendered from the same archives.
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: linux
+
       - name: Tag the built commit
         run: |
           tag="v$VERSION"
@@ -316,14 +230,11 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          DEB_MAINTAINER: ${{ vars.DEB_MAINTAINER }}
         run: |
-          cp packaging/linux/70-passportsim.rules dist/
+          cp linux/70-passportsim.rules linux/PKGBUILD dist/
           cd dist
           sha256sum -- *.tar.gz *.zip *.deb 70-passportsim.rules > SHA256SUMS.txt
           cat SHA256SUMS.txt
-          # Rendered from the sums above, so it pins what this release publishes.
-          ../packaging/arch/render-pkgbuild.sh "$VERSION" SHA256SUMS.txt > PKGBUILD
           gh release create "v$VERSION" --verify-tag --title "PassportSim $VERSION" \
             --generate-notes --latest -- *.tar.gz *.zip *.deb 70-passportsim.rules PKGBUILD \
             SHA256SUMS.txt
