@@ -1092,10 +1092,10 @@ fn t1_m10_esptool_round_trip_over_rfc2217_and_socket() {
     }
 }
 
-/// `macos-only`: bytes cross the pty endpoint both ways against the real ROM, and the pty has no
+/// `unix-only`: bytes cross the pty endpoint both ways against the real ROM, and the pty has no
 /// modem-control lines. The ROM is reset into USB download mode first, so an esptool `SYNC`
 /// written into the slave comes back as the ROM's own response.
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 #[test]
 fn t0_m10_pty_data_echo_and_no_modem_lines() {
     use std::io::{Read, Write};
@@ -1171,7 +1171,7 @@ fn t0_m10_pty_data_echo_and_no_modem_lines() {
         String::from_utf8_lossy(&got)
     );
     assert!(!modem_lines_supported(pty.path()).expect("the modem-line query runs"));
-    assert!(LIMITATION.contains("no modem-control lines"));
+    assert!(LIMITATION.contains("no usable modem-control lines"));
     drop(client);
     pty.close();
     runner.stop();

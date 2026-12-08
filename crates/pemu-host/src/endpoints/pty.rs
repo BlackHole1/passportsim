@@ -1,13 +1,14 @@
 //! A pseudo-terminal carrying an instance's USB Serial/JTAG bytes, for tools that insist on a
-//! device path. macOS only; elsewhere `serve` refuses `--pty` with `E_HOST_UNSUPPORTED`.
+//! device path. macOS and Linux; elsewhere `serve` refuses `--pty` with `E_HOST_UNSUPPORTED`.
 //!
-//! Data only: a macOS pty answers every modem-control ioctl (`TIOCMGET`, `TIOCMBIS`, `TIOCMBIC`,
-//! `TIOCMSET`) with `ENOTTY`, so DTR and RTS cannot cross it and flashing uses `rfc2217://`
-//! ([`LIMITATION`], [`modem_lines_supported`]). It also rejects 460800 and 921600 baud and buffers
-//! about 1 KB per direction, so output waits in the [`UsjLink`] while nobody reads the slave.
+//! Data only: neither a macOS nor a Linux pty answers modem-control ioctls (`TIOCMGET`,
+//! `TIOCMBIS`, `TIOCMBIC`, `TIOCMSET`) with usable lines, so DTR and RTS cannot cross it and
+//! flashing uses `rfc2217://` ([`LIMITATION`], [`modem_lines_supported`]). It also rejects 460800
+//! and 921600 baud and buffers a few KB per direction, so output waits in the [`UsjLink`] while
+//! nobody reads the slave.
 //!
-//! The libSystem functions are declared by hand rather than adding a `libc` dependency; each is
-//! used under its POSIX contract, noted at the call.
+//! The C functions are declared by hand rather than adding a `libc` dependency; each is used under
+//! its POSIX contract, noted at the call.
 
 use std::ffi::CStr;
 use std::fs::{File, OpenOptions};
@@ -23,14 +24,20 @@ use std::time::{Duration, Instant};
 use super::live::{Tap, UsjLink};
 
 /// The documented limitation `status` reports.
-pub const LIMITATION: &str = "data only: a macOS pty has no modem-control lines (TIOCMGET and \
-     TIOCMSET fail with ENOTTY), so DTR and RTS cannot reset the instance; flash over \
+pub const LIMITATION: &str = "data only: a pty has no usable modem-control lines (TIOCMGET and \
+     TIOCMSET do not drive DTR or RTS), so a reset cannot cross it; flash over \
      rfc2217://127.0.0.1:<port>, and use 115200 or 230400 baud";
 
 const O_RDWR: i32 = 0x0002;
-/// `O_NOCTTY` (`sys/fcntl.h`): opening the slave must not make it this process's terminal.
+/// `O_NOCTTY` (`fcntl.h`): opening the slave must not make it this process's terminal.
+#[cfg(target_os = "linux")]
+const O_NOCTTY: i32 = 0o400;
+#[cfg(not(target_os = "linux"))]
 const O_NOCTTY: i32 = 0x0002_0000;
-/// `O_CLOEXEC` (`sys/fcntl.h`): a child the host spawns must not inherit the master.
+/// `O_CLOEXEC` (`fcntl.h`): a child the host spawns must not inherit the master.
+#[cfg(target_os = "linux")]
+const O_CLOEXEC: i32 = 0o2_000_000;
+#[cfg(not(target_os = "linux"))]
 const O_CLOEXEC: i32 = 0x0100_0000;
 #[cfg(test)]
 const F_GETFD: i32 = 1;
@@ -38,7 +45,11 @@ const F_SETFD: i32 = 2;
 const FD_CLOEXEC: i32 = 1;
 const EINVAL: i32 = 22;
 const TCSANOW: i32 = 0;
-/// `TIOCMGET`, `_IOR('t', 106, int)` (`sys/ttycom.h`).
+/// `TIOCMGET`: `_IOR('t', 106, int)` (`sys/ttycom.h`) on macOS, `0x5415` (`asm-generic/ioctls.h`)
+/// on Linux.
+#[cfg(target_os = "linux")]
+const TIOCMGET: u64 = 0x5415;
+#[cfg(not(target_os = "linux"))]
 const TIOCMGET: u64 = 0x4004_746A;
 pub const ENOTTY: i32 = 25;
 const POLLIN: i16 = 0x0001;
@@ -51,8 +62,8 @@ const SHUTDOWN_DEADLINE: Duration = Duration::from_millis(500);
 const JOIN_POLL: Duration = Duration::from_millis(2);
 /// Bytes written per ready poll: one USB packet, well inside the pty's buffer.
 const CHUNK: usize = 64;
-/// Room for `struct termios` (72 bytes on arm64 and x86_64 macOS) with margin; only passed between
-/// `tcgetattr`, `cfmakeraw` and `tcsetattr`, never read here.
+/// Room for `struct termios` (72 bytes on macOS, 60 on Linux aarch64 and x86_64) with margin; only
+/// passed between `tcgetattr`, `cfmakeraw` and `tcsetattr`, never read here.
 const TERMIOS_BYTES: usize = 128;
 
 /// Opaque storage for `struct termios`, aligned like its `unsigned long` fields (8 bytes) because
@@ -67,16 +78,22 @@ struct PollFd {
     revents: i16,
 }
 
+/// `nfds_t`: `unsigned long` on Linux, `unsigned int` on macOS.
+#[cfg(target_os = "linux")]
+type Nfds = u64;
+#[cfg(not(target_os = "linux"))]
+type Nfds = u32;
+
 unsafe extern "C" {
     fn posix_openpt(flags: i32) -> i32;
     fn grantpt(fd: i32) -> i32;
     fn unlockpt(fd: i32) -> i32;
-    /// macOS: writes the slave's path into `buf` (NUL-terminated); 0 or an error number.
+    /// `ptsname_r`: writes the slave's path into `buf` (NUL-terminated); 0 or an error number.
     fn ptsname_r(fd: i32, buf: *mut u8, len: usize) -> i32;
     fn tcgetattr(fd: i32, termios: *mut u8) -> i32;
     fn cfmakeraw(termios: *mut u8);
     fn tcsetattr(fd: i32, action: i32, termios: *const u8) -> i32;
-    fn poll(fds: *mut PollFd, nfds: u32, timeout: i32) -> i32;
+    fn poll(fds: *mut PollFd, nfds: Nfds, timeout: i32) -> i32;
     fn ioctl(fd: i32, request: u64, ...) -> i32;
     fn fcntl(fd: i32, cmd: i32, ...) -> i32;
 }
@@ -334,7 +351,8 @@ fn pump_out(mut master: File, link: &UsjLink, tap: &Tap, stop: &AtomicBool) {
     }
 }
 
-/// Whether the terminal at `path` answers `TIOCMGET`. A macOS pty gives `Ok(false)` ([`ENOTTY`]).
+/// Whether the terminal at `path` answers `TIOCMGET`. A pty answers `Ok(false)`: macOS gives
+/// [`ENOTTY`], and a Linux tty driver without the operation gives `ENOTTY` or `EINVAL`.
 pub fn modem_lines_supported(path: &Path) -> io::Result<bool> {
     let tty = OpenOptions::new()
         .read(true)
@@ -349,7 +367,7 @@ pub fn modem_lines_supported(path: &Path) -> io::Result<bool> {
     }
     let e = io::Error::last_os_error();
     match e.raw_os_error() {
-        Some(ENOTTY) => Ok(false),
+        Some(ENOTTY | EINVAL) => Ok(false),
         _ => Err(e),
     }
 }
@@ -648,6 +666,12 @@ mod tests {
 
     /// Through `close`, the report says a thread was abandoned rather than passing it off as a
     /// clean shutdown.
+    ///
+    /// macOS only: its pty accepts a write and blocks that write on a full slave queue, which is
+    /// how a pump can be wedged. A Linux pty reports the full queue to `poll` instead, so the pump
+    /// waits in `ready` and exits on the stop flag; the bounded drop is tested on both hosts by
+    /// [`dropping_a_pty_with_a_full_queue_and_no_reader_returns_within_the_deadline`].
+    #[cfg(not(target_os = "linux"))]
     #[test]
     fn a_shutdown_that_abandons_a_pump_reports_it() {
         let runner = LiveRunner::start(EchoMachine::new(), Pacing::Max)
