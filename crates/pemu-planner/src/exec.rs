@@ -1,10 +1,11 @@
-//! The real-device pieces, compiled only with feature `device` on macOS and Windows: the port
-//! spelling rules ([`HostPorts`]), the esptool runner ([`StdRunner`]), the boot console reader
+//! The real-device pieces, compiled only with feature `device` on macOS, Windows and Linux: the
+//! port spelling rules ([`HostPorts`]), the esptool runner ([`StdRunner`]), the boot console reader
 //! ([`PortConsole`]) and the flow's [`SessionOpener`] ([`DeviceOpener`]). This is the only code
 //! that may name a host serial device, and it opens only a port in a [`Confirmed`]. No test or CI
 //! job constructs a [`DeviceOpener`] over a real port.
 //!
-//! Host calls live in `exec/macos.rs` and `exec/windows.rs`, which export the same functions.
+//! Host calls live in `exec/macos.rs`, `exec/windows.rs` and `exec/linux.rs`, which export the same
+//! functions; the POSIX file modes macOS and Linux share live in `exec/unix.rs`.
 
 use std::fs;
 use std::io::Write as _;
@@ -21,6 +22,10 @@ use crate::rehearse::{
     ProcessOutput, ProcessRunner, check_invocation,
 };
 
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+use linux as os;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -29,9 +34,14 @@ use macos as os;
 mod windows;
 #[cfg(windows)]
 use windows as os;
+#[cfg(unix)]
+mod unix;
 
 /// The call-out device prefix, the only macOS spelling a flash may go through.
 const CALLOUT: &str = "/dev/cu.";
+/// The CDC-ACM prefix, the only Linux spelling a flash may go through: the Passport's USB
+/// Serial/JTAG bridge enumerates as `ttyACM<n>`, and a `/dev/ttyUSB*` bridge drives no reset line.
+const ACM: &str = "/dev/ttyACM";
 /// The dial-in twin, which is refused.
 const DIALIN: &str = "/dev/tty.";
 const DEVICE_NAMESPACE: &str = "\\\\.\\";
@@ -44,6 +54,27 @@ pub struct CalloutPaths;
 impl DevicePaths for CalloutPaths {
     fn is_flash_port(&self, path: &str) -> bool {
         path.starts_with(CALLOUT) && !path.starts_with(DIALIN) && !path.contains("..")
+    }
+
+    fn case_insensitive(&self) -> bool {
+        false
+    }
+}
+
+/// The Linux device-path rule: `/dev/ttyACM<n>` only, compared case-sensitively. `n` is decimal
+/// with no leading zero (except `0` itself) and at most four digits. Nothing else is a port: no
+/// `/dev/ttyUSB*`, no `..`, and no symlink alias such as `/dev/serial/by-id/...`.
+#[derive(Copy, Clone, Debug, Default)]
+pub struct AcmPaths;
+
+impl DevicePaths for AcmPaths {
+    fn is_flash_port(&self, path: &str) -> bool {
+        let Some(digits) = path.strip_prefix(ACM) else {
+            return false;
+        };
+        (digits == "0" || !digits.starts_with('0'))
+            && (1..=4).contains(&digits.len())
+            && digits.bytes().all(|b| b.is_ascii_digit())
     }
 
     fn case_insensitive(&self) -> bool {
@@ -85,6 +116,8 @@ impl DevicePaths for ComPorts {
     }
 }
 
+#[cfg(target_os = "linux")]
+pub type HostPorts = AcmPaths;
 #[cfg(target_os = "macos")]
 pub type HostPorts = CalloutPaths;
 #[cfg(windows)]
@@ -97,8 +130,8 @@ pub const HOST_OS: HostOs = if cfg!(windows) {
 };
 
 /// Spawns processes with an argument vector, never a shell, each with a deadline, and keeps
-/// scratch files in an owner-only directory (0700 and this user's on macOS, a protected owner-only
-/// DACL on Windows). A file esptool wrote is narrowed to owner-only before it is read.
+/// scratch files in an owner-only directory (0700 and this user's on macOS and Linux, a protected
+/// owner-only DACL on Windows). A file esptool wrote is narrowed to owner-only before it is read.
 pub struct StdRunner {
     command: EsptoolCommand,
     scratch: PathBuf,
@@ -335,7 +368,7 @@ pub(crate) struct LineState {
 
 /// The reset pulse: both lines quiet, RTS asserted (the edge that pulls the chip's reset), both
 /// quiet again. The first state is needed because the macOS driver reports both lines asserted on
-/// open.
+/// open, and Linux's tty layer raises them as it opens the port.
 pub(crate) const RESET_STATES: [LineState; 3] = [
     LineState {
         dtr: false,
@@ -444,7 +477,7 @@ pub(crate) fn console_dcb_bits(current: u32) -> u32 {
 /// The `COMMTIMEOUTS` read fields of the boot-console read on Windows, `(ReadIntervalTimeout,
 /// ReadTotalTimeoutMultiplier, ReadTotalTimeoutConstant)`: `MAXDWORD`, 0, 0 makes a read "return
 /// immediately with the bytes that have already been received" (Microsoft Learn, "COMMTIMEOUTS
-/// structure"), so [`read_window`] polls it like a non-blocking descriptor on macOS.
+/// structure"), so [`read_window`] polls it like a non-blocking descriptor on macOS and Linux.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) const POLLED_READ_TIMEOUTS: (u32, u32, u32) = (u32::MAX, 0, 0);
 
@@ -585,6 +618,12 @@ impl SessionOpener for DeviceOpener<'_> {
             return Err(SessionError::Failed(
                 "the confirmed port is not a flashing port of this host".to_owned(),
             ));
+        }
+        // Linux: refuse a port this user may not open before esptool starts, with the serial-group
+        // hint; the check reads permissions only.
+        #[cfg(target_os = "linux")]
+        if let Some(refusal) = os::port_refusal(confirmed.port()) {
+            return Err(refusal);
         }
         let console = self.console.as_mut().map(|opener| {
             Box::new(PortBootConsole::new(confirmed, &mut **opener))
@@ -748,6 +787,39 @@ mod tests {
         ] {
             assert!(!CalloutPaths.is_flash_port(path), "{path}");
         }
+    }
+
+    #[test]
+    fn only_the_cdc_acm_node_is_a_linux_flash_port() {
+        for port in [
+            concat!("/dev/", "ttyACM0"),
+            concat!("/dev/", "ttyACM7"),
+            concat!("/dev/", "ttyACM4096"),
+        ] {
+            assert!(AcmPaths.is_flash_port(port), "{port}");
+        }
+        for port in [
+            concat!("/dev/", "ttyACM"),
+            concat!("/dev/", "ttyACM01"),
+            concat!("/dev/", "ttyACM12345"),
+            concat!("/dev/", "ttyACM0/../ttyACM1"),
+            concat!("/dev/", "ttyUSB0"),
+            concat!("/dev/", "serial/by-id/usb-Espressif_303a_1001"),
+            concat!("/dev/", "cu.usbmodem1101"),
+            concat!("/dev/", "TTYACM0"),
+            "/tmp/ttyACM0",
+            "ttyACM0",
+            "COM3",
+            "rfc2217://127.0.0.1:1",
+        ] {
+            assert!(!AcmPaths.is_flash_port(port), "{port}");
+        }
+        assert!(!AcmPaths.case_insensitive());
+        assert_eq!(
+            AcmPaths.open_path(concat!("/dev/", "ttyACM0")),
+            concat!("/dev/", "ttyACM0"),
+            "a Linux port opens under its own name"
+        );
     }
 
     fn test_command() -> EsptoolCommand {

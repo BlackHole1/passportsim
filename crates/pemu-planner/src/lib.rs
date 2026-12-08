@@ -11,10 +11,13 @@ pub mod rehearse;
 pub mod rules;
 pub mod stub_md5;
 
-// Feature `device` builds on macOS and Windows only; other hosts compile the pure planner.
-#[cfg(all(feature = "device", not(any(target_os = "macos", windows))))]
+// Feature `device` builds on macOS, Windows and Linux; other hosts compile the pure planner.
+#[cfg(all(
+    feature = "device",
+    not(any(target_os = "macos", windows, target_os = "linux"))
+))]
 compile_error!(
-    "feature `device` builds on macOS and Windows only; build \
+    "feature `device` builds on macOS, Windows and Linux only; build \
      without it and use the pure planner, which returns E_HOST_UNSUPPORTED for a real-device flash"
 );
 
