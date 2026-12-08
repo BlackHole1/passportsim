@@ -56,9 +56,11 @@ pub fn target_shape(target: &str) -> Result<(&'static str, &'static str), String
         "aarch64-apple-darwin" => Ok(("macos-arm64", "passportsim")),
         "x86_64-pc-windows-msvc" => Ok(("windows-x64", "passportsim.exe")),
         "aarch64-pc-windows-msvc" => Ok(("windows-arm64", "passportsim.exe")),
+        "x86_64-unknown-linux-gnu" => Ok(("linux-x86_64", "passportsim")),
+        "aarch64-unknown-linux-gnu" => Ok(("linux-aarch64", "passportsim")),
         other => Err(format!(
             "target `{other}` has no package shape; the supported hosts are macOS on Apple \
-             Silicon and Windows"
+             Silicon, Windows and Linux"
         )),
     }
 }
@@ -179,6 +181,7 @@ pub fn write_all(
     Ok(built)
 }
 
+/// The format of a target's archives: `.zip` for Windows, `.tar.gz` for macOS and Linux.
 pub fn archive_format(target: &str) -> archive::Format {
     if target.contains("-windows-") {
         archive::Format::Zip

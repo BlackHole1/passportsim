@@ -3,7 +3,7 @@
 //!
 //! Two hosts cannot compile the same wasm core: after `--remap-path-prefix` the panic locations
 //! keep the host's separator, and symbol hashes derive from host-specific `-C metadata` inputs. So
-//! one host builds the core and the other ships those bytes, like the macOS-only demo.
+//! one host builds the core and the other ships those bytes, like the demo the corpus supplies.
 //!
 //! Checked, in order:
 //!

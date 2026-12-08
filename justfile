@@ -78,7 +78,8 @@ check-web:
 ci:
     cargo xtask ci t0
 
-# The release package for this host, under `target/package/`.
+# The release package for this host, under `target/package/`. The Linux package links GTK4 for
+# the confirmation dialog, so libgtk-4-dev (Arch `gtk4`) must be installed to build it.
 package:
     cargo xtask package --target {{host}}
 

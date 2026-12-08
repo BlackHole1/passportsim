@@ -58,7 +58,7 @@ check: ## Formatting, lints and type checks.
 ci: ## The CI tier T0 on this machine.
 	cargo xtask ci t0
 
-package: ## The release package for this host, under target/package/.
+package: ## The release package for this host, under target/package/ (Linux links GTK4: libgtk-4-dev).
 	cargo xtask package --target $(HOST)
 
 deploy: package ## Package, then deploy the web bundle to Cloudflare Workers (docs/deploy-cloudflare.md).

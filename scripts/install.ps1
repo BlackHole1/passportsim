@@ -30,7 +30,7 @@ function Install-PassportSim {
     $prefix = 'passportsim-install:'
 
     if ($PSVersionTable.PSEdition -eq 'Core' -and -not $IsWindows) {
-        throw "$prefix this installer is for Windows x64; on macOS (Apple silicon) run: curl -fsSL https://passportsim.bugs.cc/install.sh | sh"
+        throw "$prefix this installer is for Windows x64; on macOS (Apple silicon) or Linux (x86_64 or aarch64) run: curl -fsSL https://passportsim.bugs.cc/install.sh | sh"
     }
     # The machine's own architecture: a 32-bit or emulated PowerShell reports its own instead.
     $arch = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE

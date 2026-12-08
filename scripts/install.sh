@@ -1,12 +1,15 @@
 #!/bin/sh
-# Installs the PassportSim CLI on macOS (Apple silicon) from the project's GitHub Releases.
+# Installs the PassportSim CLI on macOS (Apple silicon) or Linux (x86_64 or aarch64) from the
+# project's GitHub Releases.
 #
 #   curl -fsSL https://passportsim.bugs.cc/install.sh | sh
 #
 # It reads the release's SHA256SUMS.txt, takes the one archive named
-# passportsim-<version>-macos-arm64.tar.gz, checks its SHA-256, unpacks the package into
-# ~/.local/share/passportsim/<version>/ and links ~/.local/bin/passportsim to its binary. It needs
-# no administrator rights and edits no shell profile.
+# passportsim-<version>-<platform>.tar.gz (`macos-arm64`, `linux-x86_64` or `linux-aarch64`),
+# checks its SHA-256, unpacks the package into ~/.local/share/passportsim/<version>/ and links
+# ~/.local/bin/passportsim to its binary. It needs no administrator rights and edits no shell
+# profile. The Linux package's GTK4 confirmation dialog needs libgtk-4 at run time (Arch `gtk4`,
+# Debian and Ubuntu `libgtk-4-1`); without it the CLI asks for the terminal one-time code instead.
 #
 # Environment:
 #   PASSPORTSIM_VERSION      the release to install, such as 0.1.0 (default: the latest release)
@@ -18,7 +21,6 @@
 set -eu
 
 REPO="BlackHole1/passportsim"
-ASSET_PATTERN='^passportsim-[^/]*-macos-arm64\.tar\.gz$'
 
 say() {
     printf 'passportsim-install: %s\n' "$*"
@@ -30,21 +32,45 @@ fail() {
 }
 
 need() {
-    command -v "$1" >/dev/null 2>&1 || fail "\`$1\` is not on PATH; it ships with macOS, so check PATH"
+    command -v "$1" >/dev/null 2>&1 || fail "\`$1\` is not on PATH; it ships with macOS and with every Linux distribution, so check PATH"
+}
+
+# Lowercase hex SHA-256 of `$1`: `shasum` ships with macOS, `sha256sum` with Linux.
+checksum() {
+    if command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{ print $1 }'
+    elif command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{ print $1 }'
+    else
+        fail "neither \`shasum\` nor \`sha256sum\` is on PATH; one is needed to verify the download"
+    fi
 }
 
 # The Windows installer's one-liner, for the refusal on the wrong host.
 WINDOWS_HINT='on Windows x64 run in PowerShell: irm https://passportsim.bugs.cc/install.ps1 | iex'
 
+# The archive suffix of this host (`macos-arm64`, `linux-x86_64`, `linux-aarch64`), which
+# `cargo xtask package` puts in the archive name.
+platform=
 check_host() {
     os=$(uname -s)
-    if [ "$os" != "Darwin" ]; then
-        fail "this installer is for macOS on Apple silicon, and this system is $os; $WINDOWS_HINT; other systems are not supported (the browser version at https://passportsim.bugs.cc needs no install)"
-    fi
-    # `uname -m` says x86_64 in a shell running under Rosetta, so ask the hardware.
-    if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != "1" ]; then
-        fail "this Mac has an Intel processor; PassportSim runs on macOS only on Apple silicon (the browser version at https://passportsim.bugs.cc needs no install)"
-    fi
+    case $os in
+        Darwin)
+            # `uname -m` says x86_64 in a shell running under Rosetta, so ask the hardware.
+            if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != "1" ]; then
+                fail "this Mac has an Intel processor; PassportSim runs on macOS only on Apple silicon (the browser version at https://passportsim.bugs.cc needs no install)"
+            fi
+            platform=macos-arm64
+            ;;
+        Linux)
+            case $(uname -m) in
+                x86_64 | aarch64) platform=linux-$(uname -m) ;;
+                *) fail "this Linux system is $(uname -m); PassportSim runs on Linux x86_64 or aarch64 (the browser version at https://passportsim.bugs.cc needs no install)" ;;
+            esac
+            ;;
+        *) fail "this installer is for macOS on Apple silicon and Linux on x86_64 or aarch64, and this system is $os; $WINDOWS_HINT; other systems are not supported (the browser version at https://passportsim.bugs.cc needs no install)" ;;
+    esac
+    [ -n "$platform" ] || fail "cannot name this host's package: uname says $os $(uname -m)"
 }
 
 fetch() {
@@ -78,7 +104,6 @@ resolve_version() {
 main() {
     check_host
     need curl
-    need shasum
     need tar
     resolve_version
 
@@ -110,17 +135,18 @@ main() {
         fail "cannot download $base/SHA256SUMS.txt; is $version a published release?"
 
     # `sha256sum` lines: `<hex>  <name>`, or `<hex> *<name>` in binary mode.
-    matches=$(tr -d '\r' <"$tmp/SHA256SUMS.txt" | awk -v pattern="$ASSET_PATTERN" '
+    asset_pattern='^passportsim-[^/]*-'"$platform"'\.tar\.gz$'
+    matches=$(tr -d '\r' <"$tmp/SHA256SUMS.txt" | awk -v pattern="$asset_pattern" '
         { name = $2; sub(/^\*/, "", name) }
         NF == 2 && $1 ~ /^[0-9A-Fa-f]+$/ && length($1) == 64 && name ~ pattern { print $1, name }')
     count=$(printf '%s' "$matches" | awk 'END { print NR }')
     [ "$count" = "1" ] ||
-        fail "SHA256SUMS.txt of $version lists $count archives named passportsim-<version>-macos-arm64.tar.gz, expected one"
+        fail "SHA256SUMS.txt of $version lists $count archives named passportsim-<version>-$platform.tar.gz, expected one"
     expected=$(printf '%s' "${matches%% *}" | tr 'A-F' 'a-f')
     asset=${matches#* }
 
     fetch "$base/$asset" "$tmp/$asset" || fail "cannot download $base/$asset"
-    actual=$(shasum -a 256 "$tmp/$asset" | awk '{ print $1 }')
+    actual=$(checksum "$tmp/$asset")
     [ "$actual" = "$expected" ] ||
         fail "$asset has SHA-256 $actual, but SHA256SUMS.txt says $expected; nothing was installed"
     say "verified $asset (sha256 $actual)"
@@ -145,13 +171,21 @@ main() {
     say "linked $link"
     "$dest/passportsim" --version || fail "the installed binary did not run: $dest/passportsim --version"
 
+    if [ "$os" = "Linux" ]; then
+        say "the browser-login confirmation dialog needs libgtk-4 (Arch \`gtk4\`, Debian and Ubuntu \`libgtk-4-1\`); without it a flash asks for the terminal one-time code"
+    fi
+
     case ":$PATH:" in
         *":$bin_dir:"*) say "run: passportsim --help" ;;
         *)
-            say "$bin_dir is not on PATH. Add it for zsh, then open a new terminal:"
+            profile=~/.zshrc
+            case ${SHELL##*/} in
+                bash) profile=~/.bashrc ;;
+            esac
+            say "$bin_dir is not on PATH. Add it to $profile, then open a new terminal:"
             # Printed literally: the user's shell expands it.
             # shellcheck disable=SC2016
-            printf '\n    echo '\''export PATH="$HOME/.local/bin:$PATH"'\'' >> ~/.zshrc\n\n'
+            printf '\n    echo '\''export PATH="$HOME/.local/bin:$PATH"'\'' >> %s\n\n' "${profile#"$HOME"/}"
             say "until then, run $link"
             ;;
     esac
