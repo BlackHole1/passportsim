@@ -1,11 +1,12 @@
 name: Release
 
 # Run by hand from the Actions tab on the default branch. It computes the next version from the
-# `v*` tags (or takes the one given), packages macOS arm64 and Windows x64 as that version,
-# tags the commit, publishes a GitHub Release with generated notes, the archives and their
-# SHA-256 sums, then deploys the released web bundle. Nothing is committed: the version is applied
-# inside each runner by `cargo xtask package --version`. The Windows package takes the wasm core
-# and the demo from the macOS package (`--payload-from`), so both carry one payload.
+# `v*` tags (or takes the one given), packages macOS arm64, Windows x64 and Linux x86_64/aarch64
+# as that version, tags the commit, publishes a GitHub Release with generated notes, the archives
+# and their SHA-256 sums, then deploys the released web bundle. Nothing is committed: the version
+# is applied inside each runner by `cargo xtask package --version`. The Windows package takes the
+# wasm core and the demo from the macOS package (`--payload-from`), so both carry one payload; the
+# two Linux packages carry their own, built on their own host.
 
 on:
   workflow_dispatch:
@@ -170,9 +171,82 @@ jobs:
           path: ${{ runner.temp }}/package/passportsim-*-windows-x64.zip
           if-no-files-found: error
 
+  linux:
+    name: Package Linux ${{ matrix.arch }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      # The package's `--features gtk` links GTK4, so the dialog's headers are needed here and
+      # libgtk-4 is a runtime dependency of the installed package.
+      TARGET: ${{ matrix.target }}
+      SUFFIX: linux-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: package
+          save-cache: "false"
+
+      - name: Install libgtk-4-dev and pkg-config
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgtk-4-dev pkg-config
+
+      - id: demo
+        uses: ./.github/actions/fetch-demo
+        with:
+          url: ${{ vars.DEMO_SITE_URL }}
+          sha256: ${{ vars.DEMO_BUNDLE_SHA256 }}
+
+      - name: cargo xtask package
+        env:
+          DEMO_DIR: ${{ steps.demo.outputs.dir }}
+          OUT: ${{ runner.temp }}/package
+        run: |
+          args=(--target "$TARGET" --out "$OUT" --version "$VERSION")
+          if [ -n "$DEMO_DIR" ]; then args+=(--demo "$DEMO_DIR"); fi
+          cargo xtask package "${args[@]}"
+
+      - name: Check the package is the clean commit at the release version
+        env:
+          PACKAGE: ${{ runner.temp }}/package/passportsim-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}
+        run: |
+          jq -e --arg v "$VERSION" '.version == $v and .dirty == false and .payload.embedded == true' \
+            "$PACKAGE/receipt.json" > /dev/null || {
+            echo "::error::the receipt records another version, a dirty checkout or a binary without its payload"
+            exit 1
+          }
+          reported=$("$PACKAGE/passportsim" --version)
+          echo "$reported"
+          [[ "$reported" == *" $VERSION"* ]] || { echo "::error::the binary reports another version"; exit 1; }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux-${{ matrix.arch }}
+          path: |
+            ${{ runner.temp }}/package/passportsim-*-linux-${{ matrix.arch }}.tar.gz
+            ${{ runner.temp }}/package/passportsim-*-web.tar.gz
+          if-no-files-found: error
+
   release:
     name: Tag and publish the GitHub Release
-    needs: [version, macos, windows]
+    needs: [version, macos, windows, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

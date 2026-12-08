@@ -27,12 +27,12 @@ jobs:
     # parity scenario against the one committed golden, tests/golden/cross-host/parity.txt),
     # `package` (the release package of the host), and on Windows `browsers` (the Playwright rows).
     # With no firmware corpus on a runner, every corpus test reports SKIPPED-CORPUS; T1 and T2 need
-    # the corpus and stay local.
+    # the corpus and stay local. The Linux package links GTK4, so libgtk-4-dev is installed first.
     name: T0 ${{ matrix.group }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
         group: [checks, test, package]
         include:
           - os: windows-latest
@@ -48,6 +48,12 @@ jobs:
         with:
           cache-key: t0-${{ matrix.group }}
           save-cache: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install libgtk-4-dev and pkg-config
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgtk-4-dev pkg-config
 
       - uses: taiki-e/install-action@v2
         if: matrix.group == 'checks'
