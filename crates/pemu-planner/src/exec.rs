@@ -93,7 +93,7 @@ pub type HostPorts = ComPorts;
 pub const HOST_OS: HostOs = if cfg!(windows) {
     HostOs::Windows
 } else {
-    HostOs::MacOs
+    HostOs::Unix
 };
 
 /// Spawns processes with an argument vector, never a shell, each with a deadline, and keeps
@@ -1016,7 +1016,7 @@ mod tests {
             if cfg!(windows) {
                 HostOs::Windows
             } else {
-                HostOs::MacOs
+                HostOs::Unix
             }
         );
     }

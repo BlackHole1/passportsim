@@ -2472,7 +2472,7 @@ mod planner_rehearsal {
             },
             &dir,
         );
-        let command = resolve_and_check_esptool(&sources, HostOs::MacOs, &HostFiles, &mut resolver)
+        let command = resolve_and_check_esptool(&sources, HostOs::Unix, &HostFiles, &mut resolver)
             .expect("an IDF esptool of at least 4.12");
 
         let mut runner = RehearsalRunner::new(&command, &dir);

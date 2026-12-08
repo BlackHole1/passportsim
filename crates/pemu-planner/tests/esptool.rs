@@ -43,24 +43,24 @@ fn resolution_follows_the_fixed_order() {
         idf_python_env: Some("/env/idf".to_owned()),
         idf_tools_envs: vec!["/tools/python_env/idf5.5_py3.10_env".to_owned()],
     };
-    let first = resolve_esptool(&sources, HostOs::MacOs, &probe).expect("explicit");
+    let first = resolve_esptool(&sources, HostOs::Unix, &probe).expect("explicit");
     assert_eq!(
         (first.program.as_str(), first.prefix.len()),
         ("/opt/esptool", 0)
     );
     sources.explicit = None;
-    let second = resolve_esptool(&sources, HostOs::MacOs, &probe).expect("env");
+    let second = resolve_esptool(&sources, HostOs::Unix, &probe).expect("env");
     assert_eq!(second.program, "/env/idf/bin/python");
     assert_eq!(second.prefix, ["-I", "-m", "esptool"]);
     sources.idf_python_env = None;
-    let third = resolve_esptool(&sources, HostOs::MacOs, &probe).expect("tools");
+    let third = resolve_esptool(&sources, HostOs::Unix, &probe).expect("tools");
     assert_eq!(
         third.program,
         "/tools/python_env/idf5.5_py3.10_env/bin/python"
     );
     sources.idf_tools_envs.clear();
     assert!(matches!(
-        resolve_esptool(&sources, HostOs::MacOs, &probe),
+        resolve_esptool(&sources, HostOs::Unix, &probe),
         Err(ResolveError::NotFound(_))
     ));
 }
@@ -829,7 +829,7 @@ fn resolution_runs_esptool_version_and_takes_the_spelling_from_it() {
     };
     let mut old = VersionRunner("esptool.py v4.7.0", Vec::new());
     assert!(matches!(
-        resolve_and_check_esptool(&sources, HostOs::MacOs, &probe, &mut old),
+        resolve_and_check_esptool(&sources, HostOs::Unix, &probe, &mut old),
         Err(ResolveError::Version(_))
     ));
     assert_eq!(old.1[0].args, ["-I", "-m", "esptool", "version"]);
@@ -847,7 +847,7 @@ fn resolution_runs_esptool_version_and_takes_the_spelling_from_it() {
     ] {
         let mut runner = VersionRunner(printed, Vec::new());
         let command =
-            resolve_and_check_esptool(&sources, HostOs::MacOs, &probe, &mut runner).expect(printed);
+            resolve_and_check_esptool(&sources, HostOs::Unix, &probe, &mut runner).expect(printed);
         assert_eq!(command.major, major);
         let (mut md5, mut console) = (EmuMd5(shared.clone()), EmuConsole(shared.clone()));
         let mut session = EsptoolSession::emulator(
