@@ -6,10 +6,12 @@
 #
 # It reads the release's SHA256SUMS.txt, takes the one archive named
 # passportsim-<version>-<platform>.tar.gz (`macos-arm64`, `linux-x86_64` or `linux-aarch64`),
-# checks its SHA-256, unpacks the package into ~/.local/share/passportsim/<version>/ and links
-# ~/.local/bin/passportsim to its binary. It needs no administrator rights and edits no shell
-# profile. The Linux package's GTK4 confirmation dialog needs libgtk-4 at run time (Arch `gtk4`,
-# Debian and Ubuntu `libgtk-4-1`); without it the CLI asks for the terminal one-time code instead.
+# checks its SHA-256, unpacks the package into ~/.local/share/passportsim/<version>/ on macOS or
+# ~/.local/lib/passportsim/<version>/ on Linux (where ~/.local/share/passportsim/ is the XDG data
+# root) and links ~/.local/bin/passportsim to its binary. It needs no administrator rights and
+# edits no shell profile. The Linux package's GTK4 confirmation dialog needs libgtk-4 at run time
+# (Arch `gtk4`, Debian and Ubuntu `libgtk-4-1`); without it the CLI asks for the terminal one-time
+# code instead. On Linux the .deb and the Arch PKGBUILD of each release also install a udev rule.
 #
 # Environment:
 #   PASSPORTSIM_VERSION      the release to install, such as 0.1.0 (default: the latest release)
@@ -109,7 +111,12 @@ main() {
 
     base=${PASSPORTSIM_RELEASE_URL:-https://github.com/$REPO/releases/download/v$version}
     base=${base%/}
-    root="$HOME/.local/share/passportsim"
+    # On Linux ~/.local/share/passportsim/ is the XDG data root (artifacts, flash backups), so the
+    # packages live apart from it; macOS keeps its data in ~/Library and its packages here.
+    case $os in
+        Linux) root="$HOME/.local/lib/passportsim" ;;
+        *) root="$HOME/.local/share/passportsim" ;;
+    esac
     dest="$root/$version"
     bin_dir="$HOME/.local/bin"
     link="$bin_dir/passportsim"
