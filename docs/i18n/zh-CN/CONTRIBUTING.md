@@ -10,7 +10,7 @@
 
 ## 环境准备
 
-需要 [Rust](https://rustup.rs)(`rust-toolchain.toml` 中的工具链会自动安装)、[Bun](https://bun.sh) 1.4.1 或更新版本(CI 使用 `.bun-version` 中的版本)和 [just](https://github.com/casey/just)。开发主机为 Apple 芯片的 macOS，以及 Windows 10 或更新版本(x64)。
+需要 [Rust](https://rustup.rs)(`rust-toolchain.toml` 中的工具链会自动安装)、[Bun](https://bun.sh) 1.4.1 或更新版本(CI 使用 `.bun-version` 中的版本)和 [just](https://github.com/casey/just)。开发主机为 Apple 芯片的 macOS、Windows 10 或更新版本(x64)，以及 x86_64 或 aarch64 的 Linux(glibc)。
 
 ```sh
 just setup                        # wasm 目标和网页的依赖包
@@ -31,7 +31,7 @@ cargo xtask codegen     # 重新生成表格和文档；工作树必须保持干
 just ci                 # T0 层级：lint、全部测试和仓库检查
 ```
 
-`just ci` 运行 `cargo xtask ci t0`，它不需要固件语料库或设备数据，在 macOS 和 Windows 上行为相同，测试的是所在的机器。`cargo xtask ci t1` 和 `t2` 增加语料库、golden、浏览器测试、oracle 对比和性能基准，在 macOS 上运行。GitHub Actions 覆盖两种主机：`pr-check.yml` 在 macOS 和 Windows 上检查每个 pull request，`release.yml` 发布版本，`deploy-web.yml` 部署网页。发布时在 Actions 页签运行 Release 工作流，可以指定版本号或递增位(默认 patch)：它会打标签、构建两个平台的包、发布带自动生成说明的 GitHub Release，并部署网页。
+`just ci` 运行 `cargo xtask ci t0`，它不需要固件语料库或设备数据，在 macOS、Windows 和 Linux 上行为相同，测试的是所在的机器。`cargo xtask ci t1` 和 `t2` 增加语料库、golden、浏览器测试、oracle 对比和性能基准，在 macOS 上运行。GitHub Actions 覆盖三台主机：`pr-check.yml` 在 macOS、Windows 和 Linux 上检查每个 pull request，`release.yml` 发布版本，`deploy-web.yml` 部署网页。发布时在 Actions 页签运行 Release 工作流，可以指定版本号或递增位(默认 patch)：它会打标签、构建各平台的包、发布带自动生成说明的 GitHub Release，并部署网页。
 
 检查清单：
 

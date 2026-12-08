@@ -15,10 +15,11 @@ into the agent's skills directory (for Claude Code, `~/.claude/skills/passportsi
 
 ## Setup
 
-Supported hosts: macOS on Apple silicon and Windows x64. Nothing else runs the CLI.
+Supported hosts: macOS on Apple silicon, Windows x64, and Linux on x86_64 or aarch64 (glibc).
+Nothing else runs the CLI.
 
 1. Check that the binary is on `PATH` and runs:
-   - macOS: `command -v passportsim && passportsim --version`
+   - macOS and Linux: `command -v passportsim && passportsim --version`
    - Windows PowerShell: `Get-Command passportsim; passportsim --version`
 
    The first line is the version. `payload: embedded, sha256 ...` is a released binary;
@@ -27,18 +28,22 @@ Supported hosts: macOS on Apple silicon and Windows x64. Nothing else runs the C
    With their consent, run the installer for their host:
    - macOS (Apple silicon): `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`
    - Windows x64 (PowerShell): `irm https://passportsim.bugs.cc/install.ps1 | iex`
+   - Linux: there is no installer; download the archive for their architecture as in step 3.
 
-   Each downloads the latest release from GitHub, checks its SHA-256 against the release's
-   `SHA256SUMS.txt`, unpacks it into the user's own directories (no administrator rights) and
-   prints the full path of the installed binary. Setting `PASSPORTSIM_VERSION` (such as `0.1.0`)
-   picks a release.
+   Each installer downloads the latest release from GitHub, checks its SHA-256 against the
+   release's `SHA256SUMS.txt`, unpacks it into the user's own directories (no administrator
+   rights) and prints the full path of the installed binary. Setting `PASSPORTSIM_VERSION` (such
+   as `0.1.0`) picks a release.
    Until the user opens a new terminal, call the binary by that full path.
-3. If they would rather install by hand: download `passportsim-<version>-macos-arm64.tar.gz` or
-   `passportsim-<version>-windows-x64.zip` and `SHA256SUMS.txt` from
-   <https://github.com/BlackHole1/passportsim/releases>, compare `shasum -a 256 <archive>`
-   (PowerShell: `Get-FileHash <archive>`) with its line in `SHA256SUMS.txt`, unpack it, and add
-   the unpacked directory to `PATH`. On macOS, clear the quarantine flag of an archive a browser
-   downloaded: `xattr -dr com.apple.quarantine <directory>`.
+3. If they would rather install by hand: download `passportsim-<version>-macos-arm64.tar.gz`,
+   `passportsim-<version>-windows-x64.zip` or, on Linux, the archive for their architecture, and
+   `SHA256SUMS.txt` from <https://github.com/BlackHole1/passportsim/releases>, compare
+   `sha256sum <archive>` (macOS: `shasum -a 256 <archive>`; PowerShell: `Get-FileHash <archive>`)
+   with its line in `SHA256SUMS.txt`, unpack it, and add the unpacked directory to `PATH`. On
+   macOS, clear the quarantine flag of an archive a browser downloaded:
+   `xattr -dr com.apple.quarantine <directory>`.
+   The Linux binary uses libgtk-4 for the flash confirmation dialog; without it, confirmation
+   falls back to the terminal one-time code.
 4. On another host, say that the CLI does not run there. The browser version at
    <https://passportsim.bugs.cc> needs no install, but this skill cannot drive it.
 
@@ -76,8 +81,8 @@ Three details that are easy to get wrong:
 2. Start an instance from the firmware under test: a path to an `idf.py` build directory, a
    merged bin, an ELF or a `.pebundle`, or a corpus id. With no argument, `start` boots the bundled
    demo. A corpus id is a short local name the user defines in `corpus.toml` in the config
-   directory (`~/.config/passportsim/` on macOS, `%APPDATA%\passportsim\` on Windows); a fresh
-   install has none, and `passportsim doctor` lists the ones this machine has.
+   directory (`~/.config/passportsim/` on macOS and Linux, `%APPDATA%\passportsim\` on Windows); a
+   fresh install has none, and `passportsim doctor` lists the ones this machine has.
 3. Act and observe with the commands, and read the receipt each one returns, not only its
    payload. Menu focus is a background-colour change that the pruned UI tree hides: take a
    revision with `ui --include-style`, press the button, then read

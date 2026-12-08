@@ -16,7 +16,7 @@
 
 示例和测试数据使用占位 MAC 前缀 `02:00:00`。设备序列号和守护进程令牌同样不得复制。需要讨论某个设备值时，只说明它的类型和位置(如 `calib_word` 位于 `file:0x1c`)，不写出值本身。
 
-来自设备的文件保存在数据根目录下(macOS 为 `~/Library/Application Support/passportsim/`，Windows 为 `%LOCALAPPDATA%\passportsim\data\`)，其中设备数据放在仅属主可访问的目录中。
+来自设备的文件保存在数据根目录下(macOS 为 `~/Library/Application Support/passportsim/`，Windows 为 `%LOCALAPPDATA%\passportsim\data\`，Linux 为 `$XDG_DATA_HOME/passportsim/`)，其中设备数据放在仅属主可访问的目录中。
 
 ## 2. 哪些数据属于机密
 
@@ -99,7 +99,7 @@
 
 ### 5.3 哈希规则
 
-哈希规则用于捕获模式规则漏掉的设备值形式(纯十六进制、字节数组、反序字节、校准字、cardid 分块)。`xtask secrets-check --init` 用随机盐对机密集合的每个成员做哈希，写入 `~/.config/passportsim/secrets-check.toml`(Windows 为 `%APPDATA%\passportsim\secrets-check.toml`)，仅属主可访问(macOS 上为 0700 目录中的 0600 文件，Windows 上为受保护的 DACL，每次加载时重新检查)。该文件：
+哈希规则用于捕获模式规则漏掉的设备值形式(纯十六进制、字节数组、反序字节、校准字、cardid 分块)。`xtask secrets-check --init` 用随机盐对机密集合的每个成员做哈希，写入 `~/.config/passportsim/secrets-check.toml`(Windows 为 `%APPDATA%\passportsim\secrets-check.toml`，Linux 为 `$XDG_CONFIG_HOME/passportsim/secrets-check.toml`)，仅属主可访问(macOS 和 Linux 上为 0700 目录中的 0600 文件，Windows 上为受保护的 DACL，每次加载时重新检查)。该文件：
 
 - 绝不进入仓库，也绝不离开保存设备数据的主机；
 - 只保存加盐的 SHA-256 哈希，以及随机 canary；
@@ -119,7 +119,7 @@
 | 没有设备目录的主机上的 T0 | 是 | 否；回执中注明 "pattern rules only" |
 | T1 | 是 | 是 |
 
-检查只从已知文件夹(Windows)或 `HOME`(macOS)查找文件；设置了 `PASSPORTSIM_HOME`、`PASSPORTSIM_CONFIG_DIR` 或 `PASSPORTSIM_DATA_ROOT` 时，除非给出 `--root`，否则拒绝运行，以免这些覆盖设置把设备目录藏起来。
+检查只从已知文件夹(Windows)或 `HOME`(macOS 和 Linux)查找文件；设置了 `PASSPORTSIM_HOME`、`PASSPORTSIM_CONFIG_DIR` 或 `PASSPORTSIM_DATA_ROOT` 时，除非给出 `--root`，否则拒绝运行，以免这些覆盖设置把设备目录藏起来。
 
 失败即拒绝：
 
@@ -195,7 +195,7 @@ hook 会为每个命中打印一行(规则、文件、偏移)。然后：
 
 - **pre-commit** 扫描暂存的 blob，而不是工作树。修复后要重新暂存文件。
 - **pre-push** 扫描 `remote..local` 中的每个 blob。对于新的或未知的远端提交，它扫描推送的整个树，以及不在任何远端跟踪引用上的提交中的 blob，因此历史不会通过新分支泄漏。手动运行 `--hook pre-push` 时扫描 `@{upstream}..HEAD`，没有上游时扫描 `HEAD` 树。
-- **安装。** hook 安装到 `git rev-parse --git-path hooks`，因此各 worktree 共享。已有的、不带 xtask 标记的 hook 会保留，除非给出 `--force`。脚本是 `sh` 脚本，在两种主机上都由 Git 自带的 shell 运行。
+- **安装。** hook 安装到 `git rev-parse --git-path hooks`，因此各 worktree 共享。已有的、不带 xtask 标记的 hook 会保留，除非给出 `--force`。脚本是 `sh` 脚本，在所有主机上都由 Git 自带的 shell 运行。
 - **`--init` 的输入。** 设备目录取本地配置中的 `[paths] data_root`，否则取默认数据根目录。备份是备份目录中直接存放的 `.bin` 文件。
 - **测试。** `xtask` 的测试构建会拒绝设备和 hook 模式，并在空的 `HOME` 下扫描，因此任何测试都无法读取设备数据或真正的哈希文件。
 
@@ -203,7 +203,7 @@ hook 会为每个命中打印一行(规则、文件、偏移)。然后：
 
 **谁可以打开设备。**
 
-- 模拟器、守护进程及其端点、CI、测试和智能体从不打开 `/dev/cu.*`、`/dev/tty.*` 或 `COM` 端口，也从不运行 `esptool`、`espefuse`、`idf.py flash` 或 `idf.py monitor`。
+- 模拟器、守护进程及其端点、CI、测试和智能体从不打开 `/dev/cu.*`、`/dev/tty.*`、`/dev/ttyACM*` 或 `COM` 端口，也从不运行 `esptool`、`espefuse`、`idf.py flash` 或 `idf.py monitor`。
 - 只有启用 `device` 特性的 `pemu-planner` 会打开端口，而且只在人工确认之后(`docs/ARCHITECTURE.md`，“Flashing a real device”一节)。发现设备时按 VID/PID 枚举，不打开端口，因为 esptool 默认的复位会让应用进入下载模式。烧录真实设备只能通过原生命令行，不能通过浏览器。
 
 **开发用采集**(golden、探针运行、校准)在真实设备上进行时：

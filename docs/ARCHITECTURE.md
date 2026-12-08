@@ -31,7 +31,7 @@ is corrected.
 
 Non-goals: cycle-accurate pipeline timing beyond the calibrated `device` profile; emulating the
 radios' RF, PHY or MAC registers or running the closed radio libraries; appearing as a host serial
-device (serial tools connect over TCP); Linux and Intel Mac hosts; a GDB remote stub.
+device (serial tools connect over TCP); Intel Mac hosts; a GDB remote stub.
 
 ## Repository layout
 
@@ -236,9 +236,9 @@ that changes what is due returns `OkStop`, so no event fires late. Wall-clock pa
   change identity.
 - **Equal identity gives bit-identical output:** console bytes, canonical MMIO and interrupt
   traces, frames, PCM and `state_hash`.
-- **Results do not depend on** the host (macOS, Windows, Node, Chrome, Edge, Firefox, Safari),
-  build profile, block size, slice size, fast-forward, tracing, pacing, pause points or snapshot
-  points.
+- **Results do not depend on** the host (macOS, Linux, Windows, Node, Chrome, Edge, Firefox,
+  Safari), build profile, block size, slice size, fast-forward, tracing, pacing, pause points or
+  snapshot points.
 - **Forbidden in state paths:** host clocks, host randomness, hash-map iteration, threads, float
   NaN payloads and the platform math library, whose last bits differ between hosts (denied by
   `clippy.toml`; the portable `libm` crate is used where floats are needed). Guest entropy comes
@@ -298,25 +298,26 @@ BLE and Wi-Fi are emulated at the driver boundary; everything above it runs as r
   exchanged for an `HttpOnly`, `SameSite=Strict` cookie.
 - **USB Serial/JTAG endpoints.** A TCP endpoint detects RFC 2217, raw esptool SLIP or a plain
   console from the first bytes. Flash with `rfc2217://127.0.0.1:<port>` (esptool cannot drive the
-  reset sequence over `socket://`); monitor with either. A pty endpoint exists on macOS only.
+  reset sequence over `socket://`); monitor with either. A pty endpoint exists on macOS and Linux.
 - **Host directories** (config, data root, cache, runtime, logs, artifacts) are resolved only by
   `pemu_host::paths::HostPaths`: `~/.config/passportsim` and
   `~/Library/Application Support/passportsim` on macOS, known folders (never environment
-  variables) on Windows. `PASSPORTSIM_HOME`, `PASSPORTSIM_CONFIG_DIR` and `PASSPORTSIM_DATA_ROOT`
-  override them; the secrets guard ignores the overrides. Private files are owner-only from
-  creation.
+  variables) on Windows, and `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` and `$XDG_CACHE_HOME` on Linux,
+  with runtime and logs in `~/.passportsim`.
+  `PASSPORTSIM_HOME`, `PASSPORTSIM_CONFIG_DIR` and `PASSPORTSIM_DATA_ROOT` override them; the
+  secrets guard ignores the overrides. Private files are owner-only from creation.
 - **External tools** (esptool, the IDF toolchain) are resolved from explicit flags and the IDF
   environment, never through `PATH`, and are never run through `.bat`, `.cmd` or `.ps1` shims.
 
 ### Flashing a real device
 
-Real-device flashing is native CLI only, in a build with feature `device`, on macOS or Windows.
-The steps run in a fixed order so that nothing touches the device before the plan is proven:
-discover (enumerate by VID/PID without opening a port), plan (pure, offline), rehearse (the same
-esptool invocation against an emulator with the real partition layout), confirm, identify,
-guard the `cardid` region, back up every sector to be written, write, verify, and boot-check. The
-planner never writes `nvs`, `phy_init` or `cardid`, never erases the whole chip and never writes
-eFuses; a changed `cardid` digest stops with `E_CARDID_CHANGED`.
+Real-device flashing is native CLI only, in a build with feature `device`, on macOS, Windows or
+Linux. The steps run in a fixed order so that nothing touches the device before the plan is
+proven: discover (enumerate by VID/PID without opening a port), plan (pure, offline), rehearse
+(the same esptool invocation against an emulator with the real partition layout), confirm,
+identify, guard the `cardid` region, back up every sector to be written, write, verify, and
+boot-check. The planner never writes `nvs`, `phy_init` or `cardid`, never erases the whole chip and
+never writes eFuses; a changed `cardid` digest stops with `E_CARDID_CHANGED`.
 
 ## Web page
 
@@ -355,12 +356,13 @@ Main thread (React)          Emulator Worker (wasm core)           AudioWorklet
 ## Packaging
 
 `cargo xtask package --target <triple>` builds one self-contained binary per host:
-`passportsim-<version>-macos-arm64.tar.gz` and `passportsim-<version>-windows-x64.zip`. The binary
-embeds the web page, the wasm core of the same commit, the schemas, the skill, the bundled ROMs
-and the prebuilt demo; the embedded payload is byte-identical across hosts and its hash is in the
-package receipt. Windows builds link statically against the CRT and embed a manifest declaring
-long-path awareness and the UTF-8 code page; the package check fails if the binary imports the
-Visual C++ runtime. The same command writes a static web bundle and a Cloudflare Workers project
+`passportsim-<version>-macos-arm64.tar.gz`, `passportsim-<version>-windows-x64.zip` and one Linux
+archive per target (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, built with feature
+`gtk`). The binary embeds the web page, the wasm core of the same commit, the schemas, the skill,
+the bundled ROMs and the prebuilt demo; the embedded payload is byte-identical across hosts and its
+hash is in the package receipt. Windows builds link statically against the CRT and embed a manifest
+declaring long-path awareness and the UTF-8 code page; the package check fails if the binary imports
+the Visual C++ runtime. The same command writes a static web bundle and a Cloudflare Workers project
 for it (`docs/deploy-cloudflare.md`).
 
 ## Security

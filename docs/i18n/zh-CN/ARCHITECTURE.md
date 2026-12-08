@@ -16,7 +16,7 @@ PassportSim 模拟 FoloToy AI Passport：一块基于 ESP32-C3(rev v1.1，RV32IM
 - **机密默认不外泄。** 设备身份、校准数据和卡片内容不会进入仓库、日志、导出或智能体可见的输出(`docs/secrets.md`)。
 - **小文件，各有归属。** 每个外设、板载芯片和命令各占一个文件，注册表由各条目在自己的文件中加入，因此并行修改很少冲突。
 
-非目标：超出校准后 `device` 配置的周期精确流水线时序；模拟无线的 RF、PHY 或 MAC 寄存器，或运行闭源的无线库；以主机串口设备的形式出现(串口工具通过 TCP 连接)；Linux 和 Intel Mac 主机；GDB 远程调试桩。
+非目标：超出校准后 `device` 配置的周期精确流水线时序；模拟无线的 RF、PHY 或 MAC 寄存器，或运行闭源的无线库；以主机串口设备的形式出现(串口工具通过 TCP 连接)；Intel Mac 主机；GDB 远程调试桩。
 
 ## 仓库结构
 
@@ -144,7 +144,7 @@ flowchart LR
 
 - **运行身份**包括 ROM、flash 镜像、应用 ELF 和 eFuse 的哈希，`MachineConfig` 的哈希(开发板、配置、种子、脚本化环境、卡死设置)，以及输入日志。文本输入按解析后的结构计算哈希，而不是按文件字节，因此换行符和键的顺序不影响身份。
 - **身份相同，输出就逐位相同：** 串口字节、规范的 MMIO 和中断 trace、画面帧、PCM 和 `state_hash`。
-- **结果不受以下因素影响：** 主机(macOS、Windows、Node、Chrome、Edge、Firefox、Safari)、构建配置、块大小、时间片大小、快进、trace、节奏、暂停点或快照点。
+- **结果不受以下因素影响：** 主机(macOS、Linux、Windows、Node、Chrome、Edge、Firefox、Safari)、构建配置、块大小、时间片大小、快进、trace、节奏、暂停点或快照点。
 - **状态路径中禁止使用：** 主机时钟、主机随机数、哈希表迭代、线程、浮点 NaN 载荷，以及最后几位在不同主机间有差异的平台数学库(由 `clippy.toml` 禁止；需要浮点时使用可移植的 `libm` crate)。客户机的熵来自带种子的 `DetRng`。
 - **非确定性来源会记入日志。** 回执会标明 `deterministic`、`replayable` 或 `live`。
 - **跨主机一致性。** `tests/milestones/cross_host/` 在内置 ROM 上用两种配置启动一个合成镜像，并把每一个摘要(包括快照字节)与 macOS 上录制并提交的 golden `tests/golden/cross-host/parity.txt` 对比。每台主机都在 T0 中检查它。
@@ -171,13 +171,13 @@ BLE 和 Wi-Fi 在驱动边界处模拟；边界之上的一切都作为真实的
 - **输出节省 token。** 串口读取是基于游标的增量；UI 树是经过裁剪的文本形式，并支持差异；大数据写入产物文件，按路径和哈希返回。产物路径相对于产物根目录，使用正斜杠；只有 `status` 会报告根目录。
 - **守护进程。** 没有守护进程运行时，`passportsim start` 会以分离方式启动 `passportsim serve --headless`，让智能体的多次调用共享实例。发现机制是运行时目录中的一个文件，保存端口和 bearer 令牌；是否失效通过连接来判断，从不依赖进程 ID。守护进程空闲 10 分钟后退出。每个实例在自己的线程上运行，栈大小为 8 MiB。
 - **服务器。** HTTP、WebSocket、MCP streamable HTTP 和静态 UI 共用一个回环监听器，它要求 bearer 令牌或会话 cookie，检查 `Host` 和 `Origin`，并发送 COOP/COEP 响应头。命令行打开 UI 时在 URL 片段中带上一次性启动码，该启动码会被换成一个 `HttpOnly`、`SameSite=Strict` 的 cookie。
-- **USB Serial/JTAG 端点。** TCP 端点根据最初的几个字节识别 RFC 2217、原始 esptool SLIP 或普通控制台。烧录使用 `rfc2217://127.0.0.1:<port>`(esptool 无法通过 `socket://` 执行复位序列)；监视两者皆可。pty 端点仅在 macOS 上提供。
-- **主机目录**(配置、数据根目录、缓存、运行时、日志、产物)只由 `pemu_host::paths::HostPaths` 解析：macOS 上为 `~/.config/passportsim` 和 `~/Library/Application Support/passportsim`，Windows 上为已知文件夹(从不使用环境变量)。`PASSPORTSIM_HOME`、`PASSPORTSIM_CONFIG_DIR` 和 `PASSPORTSIM_DATA_ROOT` 可以覆盖它们；机密检查忽略这些覆盖。私有文件从创建起就仅属主可访问。
+- **USB Serial/JTAG 端点。** TCP 端点根据最初的几个字节识别 RFC 2217、原始 esptool SLIP 或普通控制台。烧录使用 `rfc2217://127.0.0.1:<port>`(esptool 无法通过 `socket://` 执行复位序列)；监视两者皆可。pty 端点在 macOS 和 Linux 上提供。
+- **主机目录**(配置、数据根目录、缓存、运行时、日志、产物)只由 `pemu_host::paths::HostPaths` 解析：macOS 上为 `~/.config/passportsim` 和 `~/Library/Application Support/passportsim`，Windows 上为已知文件夹(从不使用环境变量)，Linux 上为 `$XDG_CONFIG_HOME`、`$XDG_DATA_HOME` 和 `$XDG_CACHE_HOME`，运行时目录和日志位于 `~/.passportsim`。`PASSPORTSIM_HOME`、`PASSPORTSIM_CONFIG_DIR` 和 `PASSPORTSIM_DATA_ROOT` 可以覆盖它们；机密检查忽略这些覆盖。私有文件从创建起就仅属主可访问。
 - **外部工具**(esptool、IDF 工具链)从显式参数和 IDF 环境中解析，从不通过 `PATH` 查找，也从不通过 `.bat`、`.cmd` 或 `.ps1` 包装脚本运行。
 
 ### 烧录真实设备
 
-烧录真实设备只能通过原生命令行，需要启用 `device` 特性的构建，支持 macOS 和 Windows。各步骤按固定顺序执行，确保在计划被证明可行之前不会触碰设备：发现(按 VID/PID 枚举，不打开端口)、规划(纯函数，离线)、预演(对一个使用真实分区布局的模拟器执行完全相同的 esptool 调用)、确认、识别、保护 `cardid` 区域、备份每个将要写入的扇区、写入、校验、启动检查。规划器从不写入 `nvs`、`phy_init` 或 `cardid`，从不整片擦除，也从不写 eFuse；`cardid` 摘要发生变化时以 `E_CARDID_CHANGED` 停止。
+烧录真实设备只能通过原生命令行，需要启用 `device` 特性的构建，支持 macOS、Windows 和 Linux。各步骤按固定顺序执行，确保在计划被证明可行之前不会触碰设备：发现(按 VID/PID 枚举，不打开端口)、规划(纯函数，离线)、预演(对一个使用真实分区布局的模拟器执行完全相同的 esptool 调用)、确认、识别、保护 `cardid` 区域、备份每个将要写入的扇区、写入、校验、启动检查。规划器从不写入 `nvs`、`phy_init` 或 `cardid`，从不整片擦除，也从不写 eFuse；`cardid` 摘要发生变化时以 `E_CARDID_CHANGED` 停止。
 
 ## 网页
 
@@ -198,7 +198,7 @@ Main thread (React)          Emulator Worker (wasm core)           AudioWorklet
 
 ## 打包
 
-`cargo xtask package --target <triple>` 为每种主机构建一个自包含的可执行文件：`passportsim-<version>-macos-arm64.tar.gz` 和 `passportsim-<version>-windows-x64.zip`。可执行文件内嵌网页、同一提交的 wasm 核心、schema、智能体技能、内置 ROM 和预构建的演示固件；内嵌的 payload 在不同主机上逐字节相同，其哈希记录在发布包回执中。Windows 构建静态链接 CRT，并内嵌一个声明长路径支持和 UTF-8 代码页的清单；如果可执行文件导入了 Visual C++ 运行库，发布包检查会失败。同一命令还会写出静态网页包及其 Cloudflare Workers 项目(`docs/deploy-cloudflare.md`)。
+`cargo xtask package --target <triple>` 为每种主机构建一个自包含的可执行文件：`passportsim-<version>-macos-arm64.tar.gz`、`passportsim-<version>-windows-x64.zip`，以及每个 Linux 目标一个压缩包(`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`，启用 `gtk` 特性)。可执行文件内嵌网页、同一提交的 wasm 核心、schema、智能体技能、内置 ROM 和预构建的演示固件；内嵌的 payload 在不同主机上逐字节相同，其哈希记录在发布包回执中。Windows 构建静态链接 CRT，并内嵌一个声明长路径支持和 UTF-8 代码页的清单；如果可执行文件导入了 Visual C++ 运行库，发布包检查会失败。同一命令还会写出静态网页包及其 Cloudflare Workers 项目(`docs/deploy-cloudflare.md`)。
 
 ## 安全
 

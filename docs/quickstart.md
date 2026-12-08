@@ -7,8 +7,9 @@ firmware corpus, no device, no Bun, Node, Python or QEMU, and no ROM download.
 
 ## Supported hosts
 
-macOS 27 or newer on Apple silicon (`aarch64-apple-darwin`), and Windows 10 1903 or newer on x64
-(`x86_64-pc-windows-msvc`, section 8). Linux is not supported.
+macOS 27 or newer on Apple silicon (`aarch64-apple-darwin`), Windows 10 1903 or newer on x64
+(`x86_64-pc-windows-msvc`, section 8), and Linux on x86_64 or aarch64 with glibc
+(`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, section 9).
 
 ## 1. Get the package
 
@@ -65,7 +66,7 @@ such a build carries no payload (no embedded demo), which `--version` says (sect
 The binary is **not signed and not notarized**. If the archive came through a browser or from
 another machine, clear the quarantine attribute once:
 
-<!-- quickstart: run exit=0 -->
+<!-- quickstart: not-run - the quarantine attribute is macOS-only; a Linux package carries none -->
 
 ```sh
 xattr -dr com.apple.quarantine .
@@ -185,10 +186,13 @@ No configuration file and no corpus is needed.
 A **corpus id** is a short local name for a firmware image, so `start official` can replace a
 path. Ids are not built in; each machine defines its own in `corpus.toml` in the config directory:
 
-| Role | macOS | Windows |
-|---|---|---|
-| config directory (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| data root (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| Role | macOS | Windows | Linux |
+|---|---|---|---|
+| config directory (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| data root (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+On Linux the XDG variables default to `~/.config`, `~/.local/share` and `~/.cache` when unset; the
+runtime directory and logs are in `~/.passportsim/`.
 
 One table per id. The file keys are `bin` (merged flash image), `elf` (app ELF), `boot_elf`
 (bootloader ELF) and `pt` (partition table); only `bin` is required. `sha256` pins each file with
@@ -306,7 +310,7 @@ hashed rules need the host's own `~/.config/passportsim/secrets-check.toml`; wit
 says `secrets.hashed_rules: false`.
 
 Packages are not signed and there is no Homebrew, winget or Scoop package; the first-launch steps
-of sections 2 and 8 replace that.
+of sections 2, 8 and 9 replace that.
 
 ## 8. Windows
 
@@ -365,7 +369,38 @@ outlives the console that started it; `passportsim serve --stop` ends it.
 Directory roles come from Windows known folders, not from `%USERPROFILE%` or `%LOCALAPPDATA%`.
 To move all of them, set `PASSPORTSIM_HOME=<dir>`.
 
-## 9. Next
+## 9. Linux
+
+The Linux package is built for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` with
+feature `gtk`. It needs libgtk-4 at run time, only for the flash confirmation dialog: `pacman -S
+gtk4` on Arch, `apt install libgtk-4-1` on Debian and Ubuntu. The dialog works on Wayland and X11.
+Without the feature, without a display or when GTK fails to initialize, confirmation falls back to
+the terminal one-time code; a daemon with no console refuses the flash with `E_PLAN_REFUSED`, as
+macOS without a window server does.
+
+To build from source, install the GTK development files and `pkg-config` (Arch `gtk4`, Debian and
+Ubuntu `libgtk-4-dev`) and enable the feature:
+
+<!-- quickstart: not-run - it builds the workspace into the checkout's `target/` -->
+
+```sh
+cargo build -p pemu-cli --features gtk
+```
+
+Directories, in a package built for Linux:
+
+| Role | Linux |
+|---|---|
+| config directory | `$XDG_CONFIG_HOME/passportsim/` (default `~/.config/passportsim/`) |
+| data root | `$XDG_DATA_HOME/passportsim/` (default `~/.local/share/passportsim/`) |
+| cache | `$XDG_CACHE_HOME/passportsim/` (default `~/.cache/passportsim/`) |
+| runtime and logs | `~/.passportsim/` |
+
+Real-device flashing (feature `device`) opens only `/dev/ttyACM<n>` ports whose USB ID is
+`303a:1001` (Espressif USB Serial/JTAG); `/dev/ttyUSB*` is refused. The user must be in group
+`uucp` (Arch) or `dialout` (Debian and Ubuntu).
+
+## 10. Next
 
 - [commands/index.md](commands/index.md): every command with its MCP tool, HTTP route and scenario
   step (generated).

@@ -24,7 +24,8 @@ d'appareil, donnez son type et son emplacement (`calib_word` à `file:0x1c`), ja
 
 Les fichiers issus d'un appareil restent sous la racine des données
 (`~/Library/Application Support/passportsim/` sous macOS, `%LOCALAPPDATA%\passportsim\data\` sous
-Windows), la partie appareil dans un dossier réservé au propriétaire.
+Windows, `$XDG_DATA_HOME/passportsim/` sous Linux), la partie appareil dans un dossier réservé au
+propriétaire.
 
 ## 2. Ce qui compte comme secret
 
@@ -148,8 +149,9 @@ Les règles hachées attrapent les valeurs d'appareil sous des formes qui échap
 (hexadécimal nu, tableaux d'octets, octets inversés, mots de calibration, blocs de cardid).
 `xtask secrets-check --init` hache chaque membre de l'ensemble secret avec un sel aléatoire dans
 `~/.config/passportsim/secrets-check.toml` (`%APPDATA%\passportsim\secrets-check.toml` sous
-Windows), réservé au propriétaire (mode 0600 dans un dossier 0700 sous macOS, une DACL protégée
-sous Windows, revérifiée à chaque chargement). Ce fichier :
+Windows, `$XDG_CONFIG_HOME/passportsim/secrets-check.toml` sous Linux), réservé au propriétaire
+(mode 0600 dans un dossier 0700 sous macOS et sous Linux, une DACL protégée sous Windows, revérifiée
+à chaque chargement). Ce fichier :
 
 - n'entre jamais dans le dépôt et ne quitte jamais l'hôte qui détient les données d'appareil ;
 - ne contient que des hachages SHA-256 salés, plus le canari aléatoire ;
@@ -173,8 +175,8 @@ existe un dossier d'appareil ; chacun de ces hôtes construit son propre fichier
 | T0 sur un hôte sans dossier d'appareil | oui | non ; le reçu indique "pattern rules only" |
 | T1 | oui | oui |
 
-Le contrôle ne trouve ses fichiers qu'à partir des dossiers connus (Windows) ou de `HOME` (macOS),
-et refuse de s'exécuter tant que `PASSPORTSIM_HOME`, `PASSPORTSIM_CONFIG_DIR` ou
+Le contrôle ne trouve ses fichiers qu'à partir des dossiers connus (Windows) ou de `HOME` (macOS et
+Linux), et refuse de s'exécuter tant que `PASSPORTSIM_HOME`, `PASSPORTSIM_CONFIG_DIR` ou
 `PASSPORTSIM_DATA_ROOT` est défini, sauf si `--root` est donné : une redirection ne peut donc pas
 masquer le dossier d'appareil.
 
@@ -286,7 +288,7 @@ par les règles hachées.
   `--hook pre-push` lancé à la main analyse `@{upstream}..HEAD`, ou l'arbre de `HEAD`.
 - **Installation.** Les hooks vont dans `git rev-parse --git-path hooks` : les worktrees les
   partagent. Un hook existant sans le marqueur xtask est conservé, sauf avec `--force`. Les scripts
-  sont des scripts `sh`, exécutés par le shell que Git fournit sur les deux hôtes.
+  sont des scripts `sh`, exécutés par le shell que Git fournit sur chaque hôte.
 - **Entrées de `--init`.** Le dossier d'appareil est `[paths] data_root` de la configuration
   locale, sinon la racine des données par défaut. Les sauvegardes sont les fichiers `.bin` placés
   directement dans le dossier des sauvegardes.
@@ -298,8 +300,8 @@ par les règles hachées.
 **Qui peut ouvrir l'appareil.**
 
 - L'émulateur, le démon, ses points d'accès, la CI, les tests et les agents n'ouvrent jamais
-  `/dev/cu.*`, `/dev/tty.*` ni un port `COM`, et ne lancent jamais `esptool`, `espefuse`,
-  `idf.py flash` ni `idf.py monitor`.
+  `/dev/cu.*`, `/dev/tty.*`, `/dev/ttyACM*` ni un port `COM`, et ne lancent jamais `esptool`,
+  `espefuse`, `idf.py flash` ni `idf.py monitor`.
 - Seul `pemu-planner` avec la fonctionnalité `device` ouvre le port, et seulement après
   confirmation humaine (`docs/ARCHITECTURE.md`, « Flashing a real device »). La découverte énumère
   par VID/PID sans ouvrir de port, car la réinitialisation par défaut d'esptool ferait passer

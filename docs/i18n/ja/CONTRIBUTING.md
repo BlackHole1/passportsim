@@ -10,7 +10,7 @@
 
 ## セットアップ
 
-[Rust](https://rustup.rs)(`rust-toolchain.toml` のツールチェーンは自動でインストールされます)、[Bun](https://bun.sh) 1.4.1 以降(CI は `.bun-version` のバージョンを使います)、[just](https://github.com/casey/just) が必要です。開発ホストは Apple シリコンの macOS と、x64 の Windows 10 以降です。
+[Rust](https://rustup.rs)(`rust-toolchain.toml` のツールチェーンは自動でインストールされます)、[Bun](https://bun.sh) 1.4.1 以降(CI は `.bun-version` のバージョンを使います)、[just](https://github.com/casey/just) が必要です。開発ホストは Apple シリコンの macOS、x64 の Windows 10 以降、x86_64 または aarch64 の Linux(glibc)です。
 
 ```sh
 just setup                        # wasm ターゲットと Web ページのパッケージ
@@ -31,7 +31,7 @@ cargo xtask codegen     # テーブルとドキュメントを再生成。ツリ
 just ci                 # T0 ティア：lint、全テスト、リポジトリのチェック
 ```
 
-`just ci` は `cargo xtask ci t0` を実行します。ファームウェアコーパスもデバイスデータも不要で、macOS と Windows で同じように動き、実行したマシン自体をテストします。`cargo xtask ci t1` と `t2` はコーパス、ゴールデン、ブラウザでの実行、オラクル比較、ベンチマークを追加し、macOS で実行します。GitHub Actions は両方のホストをカバーします。`pr-check.yml` はすべてのプルリクエストを macOS と Windows でチェックし、`release.yml` はリリースを公開し、`deploy-web.yml` は Web ページをデプロイします。リリースするには、Actions タブから Release ワークフローを実行します(バージョンまたは上げる桁を指定可能、既定は patch)。タグを付け、両ホストのパッケージをビルドし、自動生成のリリースノート付きで GitHub Release を公開し、Web ページをデプロイします。
+`just ci` は `cargo xtask ci t0` を実行します。ファームウェアコーパスもデバイスデータも不要で、macOS、Windows、Linux で同じように動き、実行したマシン自体をテストします。`cargo xtask ci t1` と `t2` はコーパス、ゴールデン、ブラウザでの実行、オラクル比較、ベンチマークを追加し、macOS で実行します。GitHub Actions は 3 つのホストをカバーします。`pr-check.yml` はすべてのプルリクエストを macOS、Windows、Linux でチェックし、`release.yml` はリリースを公開し、`deploy-web.yml` は Web ページをデプロイします。リリースするには、Actions タブから Release ワークフローを実行します(バージョンまたは上げる桁を指定可能、既定は patch)。タグを付け、各ホストのパッケージをビルドし、自動生成のリリースノート付きで GitHub Release を公開し、Web ページをデプロイします。
 
 チェックリスト：
 

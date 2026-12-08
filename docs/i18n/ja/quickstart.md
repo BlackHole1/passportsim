@@ -6,7 +6,7 @@
 
 ## 対応ホスト
 
-Apple シリコンの macOS 27 以降(`aarch64-apple-darwin`)と、x64 の Windows 10 1903 以降(`x86_64-pc-windows-msvc`、8 節)です。Linux には対応していません。
+Apple シリコンの macOS 27 以降(`aarch64-apple-darwin`)、x64 の Windows 10 1903 以降(`x86_64-pc-windows-msvc`、8 節)、そして glibc の Linux(x86_64 または aarch64、`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`、9 節)です。
 
 ## 1. パッケージを入手する
 
@@ -135,10 +135,12 @@ printf '%s' '{"report":{"bundled_roms":[],"corpus":[]}}' | ./passportsim doctor 
 
 **コーパス ID** はファームウェアイメージに付けるローカルな短い名前で、`start official` のようにパスの代わりに使えます。ID は組み込まれておらず、各マシンが設定ディレクトリの `corpus.toml` で定義します。
 
-| 役割 | macOS | Windows |
-|---|---|---|
-| 設定ディレクトリ(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| データルート(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| 役割 | macOS | Windows | Linux |
+|---|---|---|---|
+| 設定ディレクトリ(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| データルート(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+Linux では、XDG の変数が未設定のとき `~/.config`、`~/.local/share`、`~/.cache` になります。ランタイムディレクトリとログは `~/.passportsim/` です。
 
 ID ごとに 1 つのテーブルを書きます。ファイルのキーは `bin`(マージ済みフラッシュイメージ)、`elf`(アプリの ELF)、`boot_elf`(ブートローダーの ELF)、`pt`(パーティションテーブル)で、必須なのは `bin` だけです。`sha256` で各ファイルを 64 文字の完全なダイジェストで固定します(ここでは省略しています)。
 
@@ -221,7 +223,7 @@ payload: embedded, sha256 <the payload.sha256 of receipt.json>
 
 パッケージ作成では、すべてのファイルにシークレットガード([secrets.md](secrets.md))をかけ、検出があれば失敗します。ハッシュルールには、そのホスト自身の `~/.config/passportsim/secrets-check.toml` が必要です。ない場合、レシートには `secrets.hashed_rules: false` と記録されます。
 
-パッケージは署名されておらず、Homebrew、winget、Scoop のパッケージもありません。代わりに 2 節と 8 節の初回起動の手順を行ってください。
+パッケージは署名されておらず、Homebrew、winget、Scoop のパッケージもありません。代わりに 2 節、8 節、9 節の初回起動の手順を行ってください。
 
 ## 8. Windows
 
@@ -259,7 +261,28 @@ Get-ChildItem -Recurse | Unblock-File
 
 ディレクトリの役割は Windows の既知のフォルダーから決まり、`%USERPROFILE%` や `%LOCALAPPDATA%` は使いません。すべてを移動するには `PASSPORTSIM_HOME=<dir>` を設定してください。
 
-## 9. 次に読むもの
+## 9. Linux
+
+Linux のパッケージは `x86_64-unknown-linux-gnu` と `aarch64-unknown-linux-gnu` 向けに、フィーチャー `gtk` を有効にしてビルドします。実行時には libgtk-4 が必要で、使うのは書き込みの確認ダイアログだけです。Arch では `pacman -S gtk4`、Debian と Ubuntu では `apt install libgtk-4-1` を実行します。ダイアログは Wayland と X11 の両方で動きます。フィーチャーがない場合、ディスプレイがない場合、GTK の初期化に失敗した場合は、確認はターミナルのワンタイムコードに戻ります。コンソールのないデーモンは、ウィンドウサーバーのない macOS と同様に、`E_PLAN_REFUSED` で書き込みを拒否します。
+
+ソースからビルドするには、GTK の開発ファイルと `pkg-config` を入れ(Arch は `gtk4`、Debian と Ubuntu は `libgtk-4-dev`)、フィーチャーを有効にします：
+
+```sh
+cargo build -p pemu-cli --features gtk
+```
+
+Linux 向けにビルドしたパッケージのディレクトリ：
+
+| 役割 | Linux |
+|---|---|
+| 設定ディレクトリ | `$XDG_CONFIG_HOME/passportsim/`(既定は `~/.config/passportsim/`) |
+| データルート | `$XDG_DATA_HOME/passportsim/`(既定は `~/.local/share/passportsim/`) |
+| キャッシュ | `$XDG_CACHE_HOME/passportsim/`(既定は `~/.cache/passportsim/`) |
+| ランタイムとログ | `~/.passportsim/` |
+
+実機への書き込み(フィーチャー `device`)が開くのは、USB ID が `303a:1001`(Espressif USB Serial/JTAG)の `/dev/ttyACM<n>` だけです。`/dev/ttyUSB*` は拒否します。ユーザーは `uucp`(Arch)または `dialout`(Debian と Ubuntu)グループに入っている必要があります。
+
+## 10. 次に読むもの
 
 - [commands/index.md](../../commands/index.md)：すべてのコマンドと、その MCP ツール、HTTP ルート、シナリオのステップ(自動生成、英語)。
 - [errors.md](../../errors.md)：すべてのエラーコード(自動生成、英語)。

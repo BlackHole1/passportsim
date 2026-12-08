@@ -6,7 +6,7 @@
 
 ## 支持的主机
 
-Apple 芯片上的 macOS 27 或更新版本(`aarch64-apple-darwin`)，以及 x64 上的 Windows 10 1903 或更新版本(`x86_64-pc-windows-msvc`，见第 8 节)。不支持 Linux。
+Apple 芯片上的 macOS 27 或更新版本(`aarch64-apple-darwin`)、x64 上的 Windows 10 1903 或更新版本(`x86_64-pc-windows-msvc`，见第 8 节)，以及使用 glibc 的 Linux(x86_64 或 aarch64，`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`，见第 9 节)。
 
 ## 1. 获取发布包
 
@@ -135,10 +135,12 @@ printf '%s' '{"report":{"bundled_roms":[],"corpus":[]}}' | ./passportsim doctor 
 
 **语料库 id** 是本机为固件镜像起的短名称，这样 `start official` 就可以代替路径。id 不是内置的，每台机器在配置目录中的 `corpus.toml` 里自行定义：
 
-| 角色 | macOS | Windows |
-|---|---|---|
-| 配置目录(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| 数据根目录(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| 角色 | macOS | Windows | Linux |
+|---|---|---|---|
+| 配置目录(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| 数据根目录(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+在 Linux 上，XDG 变量未设置时默认为 `~/.config`、`~/.local/share` 和 `~/.cache`；运行时目录和日志位于 `~/.passportsim/`。
 
 每个 id 一张表。文件键有 `bin`(合并的 flash 镜像)、`elf`(应用 ELF)、`boot_elf`(引导程序 ELF)和 `pt`(分区表)；只有 `bin` 是必需的。`sha256` 用完整的 64 字符摘要固定每个文件(这里做了缩写)：
 
@@ -221,7 +223,7 @@ payload: embedded, sha256 <the payload.sha256 of receipt.json>
 
 打包时会对每个文件运行机密检查([secrets.md](secrets.md))，命中即失败。哈希规则需要主机自己的 `~/.config/passportsim/secrets-check.toml`；没有该文件时，回执中为 `secrets.hashed_rules: false`。
 
-发布包没有签名，也没有 Homebrew、winget 或 Scoop 软件包；第 2 节和第 8 节的首次启动步骤可以代替它们。
+发布包没有签名，也没有 Homebrew、winget 或 Scoop 软件包；第 2 节、第 8 节和第 9 节的首次启动步骤可以代替它们。
 
 ## 8. Windows
 
@@ -259,7 +261,28 @@ Get-ChildItem -Recurse | Unblock-File
 
 目录角色来自 Windows 的已知文件夹(known folders)，而不是 `%USERPROFILE%` 或 `%LOCALAPPDATA%`。要移动所有目录，请设置 `PASSPORTSIM_HOME=<dir>`。
 
-## 9. 下一步
+## 9. Linux
+
+Linux 发布包面向 `x86_64-unknown-linux-gnu` 和 `aarch64-unknown-linux-gnu` 构建，启用 `gtk` 特性。运行时需要 libgtk-4，仅用于烧录确认对话框：Arch 上运行 `pacman -S gtk4`，Debian 和 Ubuntu 上运行 `apt install libgtk-4-1`。对话框在 Wayland 和 X11 上都能工作。没有该特性、没有显示环境或 GTK 初始化失败时，确认会回退到终端的一次性代码；没有控制台的守护进程会以 `E_PLAN_REFUSED` 拒绝烧录，与没有窗口服务器的 macOS 相同。
+
+从源码构建时，安装 GTK 开发文件和 `pkg-config`(Arch 为 `gtk4`，Debian 和 Ubuntu 为 `libgtk-4-dev`)，并启用该特性：
+
+```sh
+cargo build -p pemu-cli --features gtk
+```
+
+Linux 发布包中的目录：
+
+| 角色 | Linux |
+|---|---|
+| 配置目录 | `$XDG_CONFIG_HOME/passportsim/`(默认 `~/.config/passportsim/`) |
+| 数据根目录 | `$XDG_DATA_HOME/passportsim/`(默认 `~/.local/share/passportsim/`) |
+| 缓存 | `$XDG_CACHE_HOME/passportsim/`(默认 `~/.cache/passportsim/`) |
+| 运行时和日志 | `~/.passportsim/` |
+
+真机烧录(启用 `device` 特性)只会打开 USB ID 为 `303a:1001`(Espressif USB Serial/JTAG)的 `/dev/ttyACM<n>` 端口；`/dev/ttyUSB*` 会被拒绝。用户必须属于 `uucp`(Arch)或 `dialout`(Debian 和 Ubuntu)组。
+
+## 10. 下一步
 
 - [commands/index.md](../../commands/index.md)：每条命令及其 MCP 工具、HTTP 路由和场景步骤(自动生成，英文)。
 - [errors.md](../../errors.md)：全部错误码(自动生成，英文)。

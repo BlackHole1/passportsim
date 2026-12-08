@@ -8,8 +8,9 @@ téléchargement de ROM.
 
 ## Hôtes pris en charge
 
-macOS 27 ou plus récent sur puce Apple (`aarch64-apple-darwin`), et Windows 10 1903 ou plus récent
-sur x64 (`x86_64-pc-windows-msvc`, section 8). Linux n'est pas pris en charge.
+macOS 27 ou plus récent sur puce Apple (`aarch64-apple-darwin`), Windows 10 1903 ou plus récent sur
+x64 (`x86_64-pc-windows-msvc`, section 8), et Linux sur x86_64 ou aarch64 avec glibc
+(`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, section 9).
 
 ## 1. Obtenir le paquet
 
@@ -175,10 +176,14 @@ Un **identifiant de corpus** est un nom court, propre à la machine, qui désign
 firmware : `start official` remplace ainsi un chemin. Les identifiants ne sont pas intégrés ;
 chaque machine définit les siens dans `corpus.toml`, dans le dossier de configuration :
 
-| Rôle | macOS | Windows |
-|---|---|---|
-| dossier de configuration (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| racine des données (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| Rôle | macOS | Windows | Linux |
+|---|---|---|---|
+| dossier de configuration (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| racine des données (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+Sous Linux, les variables XDG valent par défaut `~/.config`, `~/.local/share` et `~/.cache`
+lorsqu'elles ne sont pas définies ; le dossier d'exécution et les journaux sont dans
+`~/.passportsim/`.
 
 Une table par identifiant. Les clés de fichiers sont `bin` (image flash fusionnée), `elf` (ELF de
 l'application), `boot_elf` (ELF du bootloader) et `pt` (table des partitions) ; seule `bin` est
@@ -301,7 +306,7 @@ et échoue à la moindre détection. Les règles hachées ont besoin du fichier
 `secrets.hashed_rules: false`.
 
 Les paquets ne sont pas signés et il n'existe ni paquet Homebrew, ni winget, ni Scoop ; les étapes
-de premier lancement des sections 2 et 8 les remplacent.
+de premier lancement des sections 2, 8 et 9 les remplacent.
 
 ## 8. Windows
 
@@ -354,7 +359,37 @@ Tout le reste fonctionne comme décrit plus haut, avec `.\passportsim.exe` à la
 Les rôles de dossiers viennent des dossiers connus de Windows (known folders), et non de
 `%USERPROFILE%` ou `%LOCALAPPDATA%`. Pour tous les déplacer, définissez `PASSPORTSIM_HOME=<dir>`.
 
-## 9. Pour aller plus loin
+## 9. Linux
+
+Le paquet Linux est construit pour `x86_64-unknown-linux-gnu` et `aarch64-unknown-linux-gnu` avec
+la fonctionnalité `gtk`. Il a besoin de libgtk-4 à l'exécution, uniquement pour la boîte de dialogue
+de confirmation du flashage : `pacman -S gtk4` sous Arch, `apt install libgtk-4-1` sous Debian et
+Ubuntu. La boîte de dialogue fonctionne sous Wayland et sous X11. Sans la fonctionnalité, sans
+affichage ou si GTK ne s'initialise pas, la confirmation retombe sur le code à usage unique du
+terminal ; un démon sans console refuse le flashage avec `E_PLAN_REFUSED`, comme macOS sans serveur
+graphique.
+
+Pour construire depuis les sources, installez les fichiers de développement GTK et `pkg-config`
+(`gtk4` sous Arch, `libgtk-4-dev` sous Debian et Ubuntu) et activez la fonctionnalité :
+
+```sh
+cargo build -p pemu-cli --features gtk
+```
+
+Dossiers, dans un paquet construit pour Linux :
+
+| Rôle | Linux |
+|---|---|
+| dossier de configuration | `$XDG_CONFIG_HOME/passportsim/` (par défaut `~/.config/passportsim/`) |
+| racine des données | `$XDG_DATA_HOME/passportsim/` (par défaut `~/.local/share/passportsim/`) |
+| cache | `$XDG_CACHE_HOME/passportsim/` (par défaut `~/.cache/passportsim/`) |
+| exécution et journaux | `~/.passportsim/` |
+
+Le flashage d'un appareil réel (fonctionnalité `device`) n'ouvre que les ports `/dev/ttyACM<n>`
+dont l'identifiant USB est `303a:1001` (USB Serial/JTAG d'Espressif) ; `/dev/ttyUSB*` est refusé.
+L'utilisateur doit appartenir au groupe `uucp` (Arch) ou `dialout` (Debian et Ubuntu).
+
+## 10. Pour aller plus loin
 
 - [commands/index.md](../../commands/index.md) : chaque commande avec son outil MCP, sa route HTTP
   et son étape de scénario (généré, en anglais).

@@ -3,7 +3,7 @@
 | Document | What it is |
 |---|---|
 | [overview.md](overview.md) | What PassportSim emulates, how, how fidelity is checked, and its known limitations. |
-| [quickstart.md](quickstart.md) | Building a package and running it: first launch per system, the daemon, the web page, Windows notes. Shipped in every package. |
+| [quickstart.md](quickstart.md) | Building a package and running it: first launch per system, the daemon, the web page, Windows and Linux notes. Shipped in every package. |
 | [deploy-cloudflare.md](deploy-cloudflare.md) | Deploying the web bundle as a Cloudflare Workers static site. Shipped in every package. |
 | [commands/](commands/) and `errors.md` | The command reference and error codes, generated from the command registry by `cargo xtask docs`. Never edited by hand. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The design: crates, data flow, time and determinism, host surfaces, the web page, packaging and verification. |
