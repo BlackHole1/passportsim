@@ -1531,6 +1531,50 @@ fn power_on_reaches_every_block_and_republishes_the_pins_it_dropped() {
     );
 }
 
+/// IDF's `bootloader_common_check_long_hold_gpio(GPIO0, ..)` polls `GPIO_IN` bit 0: released the
+/// ladder holds GPIO0 high, UP pulls it low, and a key held through a reset still reads low.
+#[test]
+fn gpio_in_follows_the_up_key_through_key_events_and_resets() {
+    const GPIO_IN: u32 = 0x6000_403C;
+    let mut m = machine();
+    let view = HartView {
+        insns: 0,
+        extra: 0,
+        pc: ROM_BASE,
+    };
+    let gpio0 = |m: &mut Machine| match m.with_bus(|bus, _| bus.load_slow(GPIO_IN, 4, &view)) {
+        Access::Ok(v) => v & 1,
+        _ => panic!("GPIO_IN is a plain register read"),
+    };
+    let up = |m: &mut Machine, down: bool| {
+        m.input(
+            At::Now,
+            InputEvent::Button {
+                id: ButtonId::Up,
+                down,
+            },
+        )
+        .expect("journaled");
+        m.apply_due_journal();
+    };
+    let system_reset = |m: &mut Machine| {
+        let done = m.chip_reset(ResetKind::of(ResetCause::RTC_SW_SYS).expect("0x03"));
+        assert!(done.after.republish_gpio, "a system reset clears GPIO_IN");
+    };
+
+    assert_eq!(gpio0(&mut m), 1, "released at power-on: no long hold");
+    up(&mut m, true);
+    assert_eq!(gpio0(&mut m), 0, "UP pulls GPIO0 low");
+    up(&mut m, false);
+    assert_eq!(gpio0(&mut m), 1, "the release reaches GPIO_IN");
+    up(&mut m, true);
+    system_reset(&mut m);
+    assert_eq!(gpio0(&mut m), 0, "UP held through the reset");
+    up(&mut m, false);
+    system_reset(&mut m);
+    assert_eq!(gpio0(&mut m), 1, "released through the reset");
+}
+
 #[test]
 fn an_origin_carrying_input_raises_the_receipt_class() {
     use pemu_core::journal::Determinism;

@@ -281,6 +281,14 @@ impl Machine {
             );
         }
         let gpio_pins_published = if after.republish_gpio {
+            // The reset cleared `GPIO_IN`, but the pads still carry the board's levels: the
+            // bootloader's long-hold check polls GPIO0 before any key event arrives.
+            gpio_wiring::sample_inputs(
+                &mut self.soc.devices.gpio,
+                &self.board,
+                now,
+                gpio_wiring::ALL_PINS,
+            );
             gpio_wiring::apply(&mut self.soc.devices.gpio, &mut self.board, now)
         } else {
             0
