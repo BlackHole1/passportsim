@@ -9,6 +9,7 @@ use pemu_core::input::{EnvChange, InputEvent};
 use pemu_core::reset::{ResetCause, ResetKind};
 use pemu_core::sched::{EventKey, Owner};
 use pemu_core::snap::SnapValue;
+use pemu_soc_c3::periph::gpio::PIN_COUNT;
 use pemu_soc_c3::periph::i2s0::Dir;
 use pemu_soc_c3::wiring::gpio as gpio_wiring;
 use pemu_soc_c3::wiring::usj as usj_wiring;
@@ -131,14 +132,17 @@ impl Machine {
             let mut cx = BoardCx::new(entry.at);
             let effect = self.board.apply_input(entry.at, &entry.ev, &mut cx);
             self.drain_board_cx(&mut cx);
-            // A key moves the ladder, which is also GPIO0's digital level.
+            // A key moves the ladder, which is also GPIO0's digital level. The pin comes from the
+            // board file, so one outside the GPIO block is not sampled.
             let ladder_pin = self.board.ladder.config().gpio;
-            gpio_wiring::sample_inputs(
-                &mut self.soc.devices.gpio,
-                &self.board,
-                entry.at,
-                1 << ladder_pin,
-            );
+            if ladder_pin < PIN_COUNT {
+                gpio_wiring::sample_inputs(
+                    &mut self.soc.devices.gpio,
+                    &self.board,
+                    entry.at,
+                    1 << ladder_pin,
+                );
+            }
             if matches!(
                 entry.ev,
                 InputEvent::UsbCable { .. } | InputEvent::UsbClient { .. }
