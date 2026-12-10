@@ -1817,7 +1817,12 @@ fn t0_m0_doctor_reports_roms_host_and_roles_from_an_empty_home() {
             ..Overrides::default()
         },
     ));
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    let paths = HostPaths::new(Env::linux(
+        pemu_host::paths::XdgDirs::resolve(home.clone(), None, None, None),
+        Overrides::default(),
+    ));
+    #[cfg(not(any(windows, target_os = "linux")))]
     let paths = HostPaths::new(Env::macos(&home, Overrides::default()));
     let env = HostEnv {
         home: Some(home.clone()),
@@ -1855,6 +1860,8 @@ fn t0_m0_doctor_reports_roms_host_and_roles_from_an_empty_home() {
     assert!(
         host.target.contains(if cfg!(target_os = "macos") {
             "apple-darwin"
+        } else if cfg!(target_os = "linux") {
+            "linux"
         } else {
             "windows"
         }),
@@ -1864,13 +1871,18 @@ fn t0_m0_doctor_reports_roms_host_and_roles_from_an_empty_home() {
     let os = host
         .os_version
         .as_ref()
-        .expect("the OS version is readable on both hosts");
-    let name = if cfg!(target_os = "macos") {
-        "macOS "
+        .expect("the OS version is readable on every host");
+    // Linux reports the distribution's `PRETTY_NAME`, which has no common prefix.
+    if cfg!(target_os = "linux") {
+        assert!(!os.trim().is_empty(), "{os:?}");
     } else {
-        "Windows "
-    };
-    assert!(os.starts_with(name), "{os}");
+        let name = if cfg!(target_os = "macos") {
+            "macOS "
+        } else {
+            "Windows "
+        };
+        assert!(os.starts_with(name), "{os}");
+    }
     let roles: Vec<&str> = host.roles.iter().map(|r| r.role.as_str()).collect();
     assert_eq!(
         roles,
