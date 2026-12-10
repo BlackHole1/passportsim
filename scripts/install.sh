@@ -50,6 +50,36 @@ checksum() {
 # The Windows installer's one-liner, for the refusal on the wrong host.
 WINDOWS_HINT='on Windows x64 run in PowerShell: irm https://passportsim.bugs.cc/install.ps1 | iex'
 
+# The oldest glibc the Linux packages run on: they are built in Debian 12, and the binary's newest
+# symbol version is GLIBC_2.34 (packaging/debian/build-deb.sh derives the .deb's floor the same way).
+GLIBC_MAJOR=2
+GLIBC_MINOR=34
+
+# Refuses a Linux userland the packages cannot run on, before anything is downloaded: no glibc
+# (musl, as on Alpine), a glibc older than the floor, or a 32-bit userland under a 64-bit kernel,
+# where `uname -m` still says x86_64 or aarch64.
+check_linux_userland() {
+    floor="$GLIBC_MAJOR.$GLIBC_MINOR"
+    libc=$(getconf GNU_LIBC_VERSION 2>/dev/null || true)
+    case $libc in
+        "glibc "*) ;;
+        *) fail "this Linux system has no GNU C library (glibc), as on Alpine with musl; the PassportSim packages need glibc $floor or newer (the browser version at https://passportsim.bugs.cc needs no install)" ;;
+    esac
+    libc_version=${libc#glibc }
+    libc_major=${libc_version%%.*}
+    libc_minor=${libc_version#*.}
+    libc_minor=${libc_minor%%.*}
+    case $libc_major$libc_minor in
+        '' | *[!0-9]*) fail "cannot read the glibc version from \`$libc\`; the PassportSim packages need glibc $floor or newer" ;;
+    esac
+    if [ "$libc_major" -lt "$GLIBC_MAJOR" ] ||
+        { [ "$libc_major" -eq "$GLIBC_MAJOR" ] && [ "$libc_minor" -lt "$GLIBC_MINOR" ]; }; then
+        fail "this system has glibc $libc_version; the PassportSim packages need glibc $floor or newer, such as Debian 12, Ubuntu 22.04 or Fedora 35 (the browser version at https://passportsim.bugs.cc needs no install)"
+    fi
+    [ "$(getconf LONG_BIT 2>/dev/null || true)" = "64" ] ||
+        fail "this system runs a 32-bit userland on a $(uname -m) kernel; the PassportSim packages are 64-bit only"
+}
+
 # The archive suffix of this host (`macos-arm64`, `linux-x86_64`, `linux-aarch64`), which
 # `cargo xtask package` puts in the archive name.
 platform=
@@ -68,6 +98,7 @@ check_host() {
                 x86_64 | aarch64) platform=linux-$(uname -m) ;;
                 *) fail "this Linux system is $(uname -m); PassportSim runs on Linux x86_64 or aarch64 (the browser version at https://passportsim.bugs.cc needs no install)" ;;
             esac
+            check_linux_userland
             ;;
         *) fail "this installer is for macOS on Apple silicon and Linux on x86_64 or aarch64, and this system is $os; $WINDOWS_HINT; other systems are not supported (the browser version at https://passportsim.bugs.cc needs no install)" ;;
     esac
@@ -187,7 +218,8 @@ main() {
             say "$bin_dir is not on PATH. Add it to $profile, then open a new terminal:"
             # Printed literally: the user's shell expands it.
             # shellcheck disable=SC2016
-            printf '\n    echo '\''export PATH="$HOME/.local/bin:$PATH"'\'' >> %s\n\n' "${profile#"$HOME"/}"
+            # `~/`, not a bare name: the line must name the profile from any directory.
+            printf '\n    echo '\''export PATH="$HOME/.local/bin:$PATH"'\'' >> ~/%s\n\n' "${profile#"$HOME"/}"
             say "until then, run $link"
             ;;
     esac
