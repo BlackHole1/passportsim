@@ -3,11 +3,13 @@
 
 [graph]
 all-features = true
-# The three shipped targets, so a Windows-only dependency is
+# The shipped targets, so a host-only dependency (the Windows bindings, the Linux GTK dialog) is
 # checked too.
 targets = [
   "aarch64-apple-darwin",
   "x86_64-pc-windows-msvc",
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
   "wasm32-unknown-unknown",
 ]
 
@@ -29,6 +31,12 @@ allow = [
 ]
 confidence-threshold = 0.93
 unused-allowed-license = "allow"
+
+# Build-time only: `system-deps` (pkg-config probing for the Linux `gtk` feature) reaches
+# `target-lexicon` through `cfg-expr`. Scoped to that crate, not added to the allow list.
+[[licenses.exceptions]]
+crate = "target-lexicon"
+allow = ["Apache-2.0 WITH LLVM-exception"]
 
 [bans]
 multiple-versions = "warn"

@@ -22,8 +22,8 @@ tokens are never copied either. To discuss a device value, name its kind and loc
 (`calib_word` at `file:0x1c`), never the value.
 
 Device-derived files stay under the data root (`~/Library/Application Support/passportsim/` on
-macOS, `%LOCALAPPDATA%\passportsim\data\` on Windows), the device subset in an owner-only
-directory.
+macOS, `%LOCALAPPDATA%\passportsim\data\` on Windows, `$XDG_DATA_HOME/passportsim/` on Linux), the
+device subset in an owner-only directory.
 
 ## 2. What counts as secret
 
@@ -138,8 +138,9 @@ holds program code. A forged header in front of a flash image is still refused.
 Hashed rules catch device values in forms the patterns miss (bare hex, byte arrays, reversed
 bytes, calibration words, cardid chunks). `xtask secrets-check --init` hashes every member of the
 secret set with a random salt into `~/.config/passportsim/secrets-check.toml`
-(`%APPDATA%\passportsim\secrets-check.toml` on Windows), owner-only (mode 0600 in a 0700 directory
-on macOS, a protected DACL on Windows, re-checked on every load). That file:
+(`%APPDATA%\passportsim\secrets-check.toml` on Windows,
+`$XDG_CONFIG_HOME/passportsim/secrets-check.toml` on Linux), owner-only (mode 0600 in a 0700
+directory on macOS and Linux, a protected DACL on Windows, re-checked on every load). That file:
 
 - never enters the repository and never leaves the host that holds the device data;
 - holds salted SHA-256 hashes only, plus the random canary;
@@ -162,9 +163,9 @@ host builds its own hash file with `--init`, and must do so before a real flash 
 | T0 on a host with no device directory | yes | no; the receipt says "pattern rules only" |
 | T1 | yes | yes |
 
-The guard finds its files from the known folders (Windows) or `HOME` (macOS) only, and refuses to
-run while `PASSPORTSIM_HOME`, `PASSPORTSIM_CONFIG_DIR` or `PASSPORTSIM_DATA_ROOT` is set unless
-`--root` is given, so an override cannot hide the device directory.
+The guard finds its files from the known folders (Windows) or `HOME` (macOS and Linux) only, and
+refuses to run while `PASSPORTSIM_HOME`, `PASSPORTSIM_CONFIG_DIR` or `PASSPORTSIM_DATA_ROOT` is set
+unless `--root` is given, so an override cannot hide the device directory.
 
 It fails closed:
 
@@ -264,7 +265,7 @@ reviewed `!` entry there. Exact backup stems are matched by value by the hashed 
   new branch. A manual `--hook pre-push` scans `@{upstream}..HEAD`, or the `HEAD` tree.
 - **Installation.** Hooks go to `git rev-parse --git-path hooks`, so worktrees share them. An
   existing hook without the xtask marker is kept unless `--force` is given. The scripts are `sh`
-  scripts, run by the shell Git ships on both hosts.
+  scripts, run by the shell Git ships on every host.
 - **`--init` inputs.** The device directory is `[paths] data_root` of the local configuration,
   else the default data root. Backups are the `.bin` files directly in the backups directory.
 - **Tests** of `xtask` refuse the device and hook modes and scan with an empty `HOME`, so no test
@@ -275,8 +276,8 @@ reviewed `!` entry there. Exact backup stems are matched by value by the hashed 
 **Who may open the device.**
 
 - The emulator, the daemon, its endpoints, CI, tests and agents never open `/dev/cu.*`,
-  `/dev/tty.*` or a `COM` port, and never run `esptool`, `espefuse`, `idf.py flash` or
-  `idf.py monitor`.
+  `/dev/tty.*`, `/dev/ttyACM*` or a `COM` port, and never run `esptool`, `espefuse`,
+  `idf.py flash` or `idf.py monitor`.
 - Only `pemu-planner` with feature `device` opens the port, and only after human confirmation
   (`docs/ARCHITECTURE.md`, "Flashing a real device"). Discovery enumerates by VID/PID without
   opening a port, since esptool's default reset would put the app into download mode. Flashing a

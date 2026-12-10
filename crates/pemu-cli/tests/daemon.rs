@@ -4,11 +4,11 @@
 //! `PASSPORTSIM_*` override, so a daemon the user runs is never found, stopped or reused. [`Home`]
 //! stops its daemon on drop, and the tests run one at a time ([`serial`]).
 //!
-//! These run on macOS and Windows. The home is created owner-only through the platform layer, whose
-//! owner-only check the runtime files are held to on both hosts; macOS also asserts exact modes. A
-//! daemon of one home is told from others by `ps -E` (the environment) on macOS; Windows shows no
-//! other process's environment, so each home runs its own copy of the binary, found by executable
-//! path.
+//! These run on macOS, Linux and Windows. The home is created owner-only through the platform
+//! layer, whose owner-only check the runtime files are held to on every host; macOS and Linux also
+//! assert exact modes. A daemon of one home is told from others by its environment: `ps -E` on
+//! macOS, `/proc/<pid>/environ` on Linux; Windows shows no other process's environment, so each
+//! home runs its own copy of the binary, found by executable path.
 
 use std::path::PathBuf;
 use std::process::{Command, Output, Stdio};
@@ -165,7 +165,7 @@ pub fn wait_until(timeout: Duration, mut done: impl FnMut() -> bool) -> bool {
 }
 
 /// `ps -E` appends a same-user process's environment to its command line.
-#[cfg(not(windows))]
+#[cfg(all(unix, not(target_os = "linux")))]
 pub fn daemons(home: &Home) -> Vec<u32> {
     let out = Command::new("/bin/ps")
         .args(["-E", "-ww", "-ax", "-o", "pid=,command="])
@@ -178,6 +178,44 @@ pub fn daemons(home: &Home) -> Vec<u32> {
         .filter(|line| line.split_whitespace().any(|word| word == marker.as_str()))
         .filter_map(|line| line.split_whitespace().next()?.parse().ok())
         .collect()
+}
+
+/// The same test through procfs: `cmdline` and `environ` are NUL-separated, and `ps -E` is a SysV
+/// option this `ps` refuses.
+#[cfg(target_os = "linux")]
+pub fn daemons(home: &Home) -> Vec<u32> {
+    let marker = format!("PASSPORTSIM_HOME={}", home.dir.display());
+    let binary = BIN.as_bytes();
+    let mut pids = Vec::new();
+    let Ok(entries) = std::fs::read_dir("/proc") else {
+        return pids;
+    };
+    for entry in entries.flatten() {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.parse::<u32>().ok())
+        else {
+            continue;
+        };
+        let Ok(command) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        let words: Vec<&[u8]> = command.split(|byte| *byte == 0).collect();
+        if !words.contains(&binary) || !words.contains(&b"serve".as_slice()) {
+            continue;
+        }
+        let Ok(environment) = std::fs::read(entry.path().join("environ")) else {
+            continue;
+        };
+        if environment
+            .split(|byte| *byte == 0)
+            .any(|word| word == marker.as_bytes())
+        {
+            pids.push(pid);
+        }
+    }
+    pids
 }
 
 /// Those running this home's copy of the binary with `serve` on their command line.
@@ -596,8 +634,8 @@ fn caps_narrow_the_mcp_client_but_never_the_cli_and_a_stop_flushes_and_unpublish
     let home = Home::new("caps");
     home.spawn_daemon();
 
-    // Owner-only by the platform layer's check on both hosts (a protected DACL naming only this
-    // user and SYSTEM on Windows), and by exact modes on macOS.
+    // Owner-only by the platform layer's check on every host (a protected DACL naming only this
+    // user and SYSTEM on Windows), and by exact modes on macOS and Linux.
     let runtime = home.runtime();
     let logs = home.dir.join("logs");
     let files = [
@@ -685,9 +723,9 @@ fn caps_narrow_the_mcp_client_but_never_the_cli_and_a_stop_flushes_and_unpublish
     let out = home.run(&["mcp", "--caps", "device"]);
     assert_eq!(out.status.code(), Some(2), "{out:?}");
 
-    // Stopping flushes every instance's artifacts and unpublishes the files. On macOS the stop is
-    // SIGTERM; Windows has no SIGTERM and a detached daemon has no console for a control event, so
-    // there it is the authenticated `serve --stop`.
+    // Stopping flushes every instance's artifacts and unpublishes the files. On macOS and Linux the
+    // stop is SIGTERM; Windows has no SIGTERM and a detached daemon has no console for a control
+    // event, so there it is the authenticated `serve --stop`.
     let pids = daemons(&home);
     assert_eq!(pids.len(), 1, "{pids:?}");
     #[cfg(unix)]

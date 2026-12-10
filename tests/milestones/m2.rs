@@ -74,7 +74,7 @@ fn esptool() -> Result<(PathBuf, Vec<String>), String> {
     let os = if cfg!(target_os = "windows") {
         pemu_planner::rehearse::HostOs::Windows
     } else {
-        pemu_planner::rehearse::HostOs::MacOs
+        pemu_planner::rehearse::HostOs::Unix
     };
     match pemu_planner::rehearse::resolve_esptool(&sources, os, &HostFiles) {
         Ok(command) => Ok((PathBuf::from(command.program), command.prefix)),

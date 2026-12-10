@@ -6,11 +6,11 @@
 
 ## 対応ホスト
 
-Apple シリコンの macOS 27 以降(`aarch64-apple-darwin`)と、x64 の Windows 10 1903 以降(`x86_64-pc-windows-msvc`、8 節)です。Linux には対応していません。
+Apple シリコンの macOS 27 以降(`aarch64-apple-darwin`)、x64 の Windows 10 1903 以降(`x86_64-pc-windows-msvc`、8 節)、そして glibc の Linux(x86_64 または aarch64、`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`、9 節)です。
 
 ## 1. パッケージを入手する
 
-リリースをインストールするには、macOS では `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`、Windows では PowerShell で `irm https://passportsim.bugs.cc/install.ps1 | iex` を実行します。ユーザーディレクトリにインストールし、`passportsim` の実行方法を表示します。チェックアウトからパッケージをビルドすることもでき、その場合インストーラーも `PATH` の編集も不要です。
+リリースをインストールするには、macOS と Linux では `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`、Windows では PowerShell で `irm https://passportsim.bugs.cc/install.ps1 | iex` を実行します。ユーザーディレクトリにインストールし、`passportsim` の実行方法を表示します。チェックアウトからパッケージをビルドすることもでき、その場合インストーラーも `PATH` の編集も不要です。
 
 ```sh
 cargo run -q -p xtask -- package --target aarch64-apple-darwin
@@ -135,10 +135,12 @@ printf '%s' '{"report":{"bundled_roms":[],"corpus":[]}}' | ./passportsim doctor 
 
 **コーパス ID** はファームウェアイメージに付けるローカルな短い名前で、`start official` のようにパスの代わりに使えます。ID は組み込まれておらず、各マシンが設定ディレクトリの `corpus.toml` で定義します。
 
-| 役割 | macOS | Windows |
-|---|---|---|
-| 設定ディレクトリ(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| データルート(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| 役割 | macOS | Windows | Linux |
+|---|---|---|---|
+| 設定ディレクトリ(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| データルート(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+Linux では、XDG の変数が未設定のとき `~/.config`、`~/.local/share`、`~/.cache` になります。ランタイムディレクトリとログは `~/.passportsim/` です。
 
 ID ごとに 1 つのテーブルを書きます。ファイルのキーは `bin`(マージ済みフラッシュイメージ)、`elf`(アプリの ELF)、`boot_elf`(ブートローダーの ELF)、`pt`(パーティションテーブル)で、必須なのは `bin` だけです。`sha256` で各ファイルを 64 文字の完全なダイジェストで固定します(ここでは省略しています)。
 
@@ -221,7 +223,7 @@ payload: embedded, sha256 <the payload.sha256 of receipt.json>
 
 パッケージ作成では、すべてのファイルにシークレットガード([secrets.md](secrets.md))をかけ、検出があれば失敗します。ハッシュルールには、そのホスト自身の `~/.config/passportsim/secrets-check.toml` が必要です。ない場合、レシートには `secrets.hashed_rules: false` と記録されます。
 
-パッケージは署名されておらず、Homebrew、winget、Scoop のパッケージもありません。代わりに 2 節と 8 節の初回起動の手順を行ってください。
+パッケージは署名されておらず、Homebrew、winget、Scoop のパッケージもありません。代わりに 2 節、8 節、9 節の初回起動の手順を行ってください。
 
 ## 8. Windows
 
@@ -233,7 +235,7 @@ cargo run -q -p xtask -- package --target x86_64-pc-windows-msvc --payload-from 
 
 1 節と同じ 4 つの成果物が、`.zip` のアーカイブとして書き出されます。実行ファイルは C ランタイムを静的リンクしているため、実行するマシンに何もインストールする必要はありません。また、長いパスへの対応と UTF-8 コードページを宣言しています。どちらかのチェックが通らなければパッケージ作成は失敗し、両方の結果が `receipt.json` の `windows` ブロックに記録されます。
 
-**両ホストで同じペイロード。** デモは macOS のビルドホストにしかなく、wasm コアのバイト列はホストによって異なります。`--payload-from` は同じコミットの macOS パッケージからこの 2 つを取り込み、デモを検証し、残りを自分でビルドして、ペイロード全体が macOS パッケージとファイル単位で一致しない限り拒否します。これにより、両方のレシートが同じ `payload.sha256` を持ちます。指定しない場合、Windows パッケージは独自の wasm コアを持ち、デモは含みません。Windows on Arm 向けのパッケージはありません。
+**両ホストで同じペイロード。** デモは macOS のビルドホストにしかなく、wasm コアのバイト列はホストによって異なります。`--payload-from` は同じコミットの macOS パッケージからこの 2 つを取り込み、デモを検証し、残りを自分でビルドして、ペイロード全体が macOS パッケージとファイル単位で一致しない限り拒否します。これにより、両方のレシートが同じ `payload.sha256` を持ちます。指定しない場合、Windows パッケージは独自の wasm コアを持ち、デモは含みません。リリースの Linux パッケージも同じ方法でビルドするため、1 つのリリースのパッケージはすべて同じペイロードを持ちます。Windows on Arm 向けのパッケージはありません。
 
 **Windows での初回起動。** `.exe` は署名されていないため、SmartScreen が「Windows によって PC が保護されました」と表示します。**詳細情報**を選び、**実行**を選んでください。または PowerShell でダウンロードの印を外します。
 
@@ -259,7 +261,58 @@ Get-ChildItem -Recurse | Unblock-File
 
 ディレクトリの役割は Windows の既知のフォルダーから決まり、`%USERPROFILE%` や `%LOCALAPPDATA%` は使いません。すべてを移動するには `PASSPORTSIM_HOME=<dir>` を設定してください。
 
-## 9. 次に読むもの
+## 9. Linux
+
+Linux のパッケージは `x86_64-unknown-linux-gnu` と `aarch64-unknown-linux-gnu` 向けに、既定のフィーチャーでビルドします(macOS と Windows のパッケージと同じ)。必要とするのは glibc 2.34 以降だけで、GTK は不要です。リリースのパッケージができないのは実機への書き込みだけです。フィーチャー `device` なしでビルドしているためで、ソースからのビルドなら、後述する GTK4 の確認ダイアログと一緒に有効にできます。
+
+### インストール
+
+`.deb` ファイル、`PKGBUILD`、アーカイブは[リリースページ](https://github.com/BlackHole1/passportsim/releases)から入手します。Linux のパッケージはすべて glibc 2.34 以降が必要です：Debian 12 以降、Ubuntu 22.04 以降、または glibc 2.34+ の任意のディストリビューション。`.tar.gz` アーカイブも同じ下限です。
+
+**インストーラー**は macOS と同じ 1 行です。`~/.local/lib/passportsim/<version>/` に展開し、`~/.local/bin/passportsim` をリンクします(管理者権限は不要)：
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+udev ルールはインストールしません。デバイスにアクセスするには `uucp`(Arch)または `dialout`(Debian と Ubuntu)グループに入るか、リリースの `70-passportsim.rules` を自分で `/etc/udev/rules.d/` に入れます。
+
+**Debian と Ubuntu。** 各リリースには `passportsim_<version>_amd64.deb` と `passportsim_<version>_arm64.deb` が含まれ、`SHA256SUMS.txt` に記載されています。アーキテクチャに合うものをインストールします(依存はどのシステムにもある `libc6` と `libgcc-s1` だけです)：
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+`/usr/lib/passportsim/`(パッケージのツリー)、`/usr/bin/passportsim`、`/usr/lib/udev/rules.d/70-passportsim.rules` を書き込みます。APT リポジトリはないため、更新は次のリリースの `.deb` をインストールします。
+
+**Arch Linux。** 各リリースには `passportsim-bin` パッケージ用にレンダリング済みの `PKGBUILD` が含まれます(依存は `glibc` と `gcc-libs` だけ)。リリースのアーカイブと `70-passportsim.rules` をダウンロードし、それぞれの SHA-256 を確認します。空のディレクトリに `PKGBUILD` をダウンロードし、ビルドしてインストールします：
+
+```sh
+makepkg -si
+```
+
+`.deb` と同じツリーに加えて `/usr/share/licenses/passportsim-bin/LICENSE` をインストールします。
+
+**udev ルール**は両方のパッケージがインストールし、Passport の USB Serial/JTAG ノード(USB ID `303a:1001`)を `uaccess` でタグ付けします。これにより、ログインしているユーザーは `uucp` や `dialout` に入らなくても `/dev/ttyACM<n>` を開けます。また `ID_MM_DEVICE_IGNORE=1` を設定し、ModemManager がそれを調べないようにします。インストール後、Passport を抜き差ししてください。
+
+ソースからビルドするには、`cargo build -p pemu-cli --release --features gtk,pemu-host/device` で実機への書き込みと GTK4 の確認ダイアログを有効にします。先に GTK の開発ファイルと `pkg-config` を入れます(Arch は `gtk4`、Debian と Ubuntu は `libgtk-4-dev`)。ダイアログは Wayland と X11 の両方で動きます。フィーチャー `gtk` がない場合、ディスプレイがない場合、GTK の初期化に失敗した場合は、確認はターミナルのワンタイムコードに戻ります。コンソールのないデーモンは `E_PLAN_REFUSED` で書き込みを拒否します。
+
+```sh
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
+```
+
+Linux 向けにビルドしたパッケージのディレクトリ：
+
+| 役割 | Linux |
+|---|---|
+| 設定ディレクトリ | `$XDG_CONFIG_HOME/passportsim/`(既定は `~/.config/passportsim/`) |
+| データルート | `$XDG_DATA_HOME/passportsim/`(既定は `~/.local/share/passportsim/`) |
+| キャッシュ | `$XDG_CACHE_HOME/passportsim/`(既定は `~/.cache/passportsim/`) |
+| ランタイムとログ | `~/.passportsim/` |
+
+実機への書き込み(フィーチャー `device`)が開くのは、USB ID が `303a:1001`(Espressif USB Serial/JTAG)の `/dev/ttyACM<n>` だけです。`/dev/ttyUSB*` は拒否します。両方のパッケージがインストールする udev ルールがログイン中のユーザーを対象にするため、グループが必要なのは `install.sh` でインストールした場合だけです：Arch は `uucp`、Debian と Ubuntu は `dialout`。
+
+## 10. 次に読むもの
 
 - [commands/index.md](../../commands/index.md)：すべてのコマンドと、その MCP ツール、HTTP ルート、シナリオのステップ(自動生成、英語)。
 - [errors.md](../../errors.md)：すべてのエラーコード(自動生成、英語)。

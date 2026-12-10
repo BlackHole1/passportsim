@@ -40,7 +40,8 @@ const USAGE: &str = concat!(
     "usage: cargo xtask package --target <triple> [--out <dir>] [--no-archive] [--version <x.y.z>]\n",
     "                           [--payload-from <package dir> | --demo <dir>]\n",
     "       targets: aarch64-apple-darwin (built on macOS), x86_64-pc-windows-msvc (built on\n",
-    "                Windows), aarch64-pc-windows-msvc (NOT_RUN: no Arm Windows host)\n",
+    "                Windows), aarch64-pc-windows-msvc (NOT_RUN: no Arm Windows host),\n",
+    "                x86_64-unknown-linux-gnu and aarch64-unknown-linux-gnu (built on Linux)\n",
     "       --payload-from takes the wasm core and the official demo out of a package of the\n",
     "                same clean tree, which is how a Windows package gets the payload of a macOS one\n",
     "       --demo   takes the official demo from a directory holding the three files of a\n",
@@ -54,18 +55,22 @@ pub const MACOS_TARGET: &str = "aarch64-apple-darwin";
 
 pub const WINDOWS_TARGETS: &[&str] = &[windows::X64_TARGET, windows::ARM64_TARGET];
 
+/// The GNU Linux targets, one per architecture the project ships.
+pub const LINUX_TARGETS: &[&str] = &["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"];
+
 /// Why `aarch64-pc-windows-msvc` is NOT_RUN: nothing could run or audit what it produced.
 pub const ARM64_WINDOWS_REASON: &str = "no-arm-windows-host";
 
-/// The target this host packages, if it packages any: the macOS target on macOS arm64, the x64
-/// Windows target on Windows x64.
+/// The target this host packages: the macOS target on macOS arm64, the x64 Windows target on
+/// Windows x64, and the GNU Linux target of the host's architecture.
 pub fn host_target() -> Option<&'static str> {
-    if cfg!(all(target_os = "macos", target_arch = "aarch64")) {
-        Some(MACOS_TARGET)
-    } else if cfg!(all(windows, target_arch = "x86_64")) {
-        Some(windows::X64_TARGET)
-    } else {
-        None
+    let host = (std::env::consts::OS, std::env::consts::ARCH);
+    match host {
+        ("macos", "aarch64") => Some(MACOS_TARGET),
+        ("windows", "x86_64") => Some(windows::X64_TARGET),
+        ("linux", "x86_64") => Some(LINUX_TARGETS[0]),
+        ("linux", "aarch64") => Some(LINUX_TARGETS[1]),
+        _ => None,
     }
 }
 
@@ -225,10 +230,13 @@ fn parse(args: &[String]) -> Result<Option<Options>, String> {
             "--payload-from already supplies the demo, so it cannot be combined with --demo\n{USAGE}"
         ));
     }
-    if target != MACOS_TARGET && !WINDOWS_TARGETS.contains(&target.as_str()) {
+    if target != MACOS_TARGET
+        && !WINDOWS_TARGETS.contains(&target.as_str())
+        && !LINUX_TARGETS.contains(&target.as_str())
+    {
         return Err(format!(
-            "target `{target}` is not a supported host; Linux is not supported at all \
-            \n{USAGE}"
+            "target `{target}` is not a supported host; the supported hosts are macOS on Apple \
+             Silicon, Windows and Linux\n{USAGE}"
         ));
     }
     Ok(Some(Options {
@@ -264,6 +272,7 @@ fn wrong_host(target: &str) -> Option<String> {
             "the Windows x64 host with the MSVC build tools (Windows binaries are linked on \
              Windows, and cargo-xwin is not used)"
         }
+        _ if LINUX_TARGETS.contains(&target) => "the Linux host of that architecture",
         _ => "no host of this project",
     };
     Some(format!(

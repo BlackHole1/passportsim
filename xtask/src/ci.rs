@@ -1,9 +1,9 @@
 //! `cargo xtask ci t0|t1|t2`: the CI tiers.
 //!
-//! - T0 needs no corpus or device data and runs on every host.
+//! - T0 needs no corpus or device data and runs on every host (macOS, Windows and Linux).
 //! - T1 needs the firmware corpus and local goldens; T2 adds the long determinism runs, the oracle
 //!   diffs and the benchmarks. Both run on macOS only, because they need the corpus, `jsc`, QEMU
-//!   and WebKit.
+//!   and WebKit; a Windows or Linux host runs T0.
 //!
 //! Tests join a tier by name: `t1_*` and `t2_*` tests run in their tier, and T0 runs the whole
 //! workspace. `--group` runs one part of T0 ([`tiers::T0_GROUPS`]), so CI can run the parts as

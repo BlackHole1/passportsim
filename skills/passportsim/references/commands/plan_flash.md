@@ -4,9 +4,9 @@
 
 Plan what would be written to a real AI Passport, without opening it.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_plan_flash` | none | yes | yes | no |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_plan_flash` | none | yes | yes | yes | no |
 
 ## Synopsis
 

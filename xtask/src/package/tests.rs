@@ -72,9 +72,9 @@ const PAYLOAD_FROM_ENV: &str = "PEMU_PAYLOAD_FROM";
 #[cfg(not(unix))]
 fn corpus_demo_of_this_host() -> Found {
     absent_demo(
-        "no PEMU_PAYLOAD_FROM: the firmware corpus is macOS-only, so a \
-         Windows test package takes the demo of a macOS package named by that variable, and this \
-         run named none",
+        "no PEMU_PAYLOAD_FROM: the firmware corpus is not on a Windows host, so a \
+         Windows test package takes the demo of a macOS or Linux package named by that variable, \
+         and this run named none",
     )
 }
 
@@ -152,8 +152,18 @@ fn a_target_is_required_and_only_the_supported_hosts_are_accepted() {
             .unwrap_err()
             .contains("--target is required")
     );
-    let linux = super::parse(&args(&["--target", "x86_64-unknown-linux-gnu"])).unwrap_err();
-    assert!(linux.contains("Linux is not supported"), "{linux}");
+    let unsupported = super::parse(&args(&["--target", "x86_64-unknown-freebsd"])).unwrap_err();
+    assert!(
+        unsupported.contains("is not a supported host"),
+        "{unsupported}"
+    );
+    for target in super::LINUX_TARGETS {
+        let linux = super::parse(&args(&["--target", target]))
+            .expect("a Linux target parses")
+            .expect("no help");
+        assert_eq!(linux.target, *target);
+        assert!(linux.archive);
+    }
     let macos = super::parse(&args(&["--target", super::MACOS_TARGET]))
         .unwrap()
         .unwrap();
@@ -904,7 +914,21 @@ fn the_package_shape_follows_the_target_and_never_the_macos_literal() {
         assert!(suffix.starts_with("windows-"), "{target}: {suffix}");
         assert_eq!(binary, "passportsim.exe");
     }
-    assert!(layout::target_shape("x86_64-unknown-linux-gnu").is_err());
+    assert_eq!(
+        layout::target_shape("x86_64-unknown-linux-gnu").unwrap(),
+        ("linux-x86_64", "passportsim")
+    );
+    assert_eq!(
+        layout::target_shape("aarch64-unknown-linux-gnu").unwrap(),
+        ("linux-aarch64", "passportsim")
+    );
+    for target in super::LINUX_TARGETS {
+        assert_eq!(
+            layout::archive_format(target),
+            super::archive::Format::TarGz,
+            "{target} ships the macOS archive shape"
+        );
+    }
 
     let dir = tempdir("digest-windows");
     std::fs::create_dir_all(dir.join("payload")).unwrap();
@@ -1702,6 +1726,16 @@ fn the_archives_are_written_beside_the_directories() {
     for (target, package_suffix, web_suffix) in [
         (super::MACOS_TARGET, "-macos-arm64.tar.gz", "-web.tar.gz"),
         (super::WINDOWS_TARGETS[0], "-windows-x64.zip", "-web.zip"),
+        (
+            super::LINUX_TARGETS[0],
+            "-linux-x86_64.tar.gz",
+            "-web.tar.gz",
+        ),
+        (
+            super::LINUX_TARGETS[1],
+            "-linux-aarch64.tar.gz",
+            "-web.tar.gz",
+        ),
     ] {
         let out = tempdir(&format!("archive-{target}"));
         let inputs_dir = synthetic_inputs(&out.join("src"));
@@ -2016,6 +2050,8 @@ fn t1_m9a_first_run_on_a_clean_environment() {
 fn row() -> &'static str {
     if cfg!(windows) {
         "first run on Windows"
+    } else if cfg!(target_os = "linux") {
+        "first run on Linux"
     } else {
         "first run on macOS"
     }

@@ -213,8 +213,9 @@ impl Receipt {
                 "pattern_rules": self.secrets.pattern_rules,
                 "hashed_rules": self.secrets.hashed_rules,
                 "note": "the pattern rules need no local state and run on every packaging host. \
-                         The hashed rules need the packaging host's own \
-                         ~/.config/passportsim/secrets-check.toml; `hashed_rules` is \
+                         The hashed rules need the packaging host's own secrets-check.toml in \
+                         its config directory (macOS and Linux ~/.config/passportsim/, Windows \
+                         %APPDATA%\\passportsim\\); `hashed_rules` is \
                          false when that host had none, and a package never claims a rule set \
                          that did not run.",
             },
@@ -222,10 +223,11 @@ impl Receipt {
                 "signed": false,
                 "notarized": false,
                 "package_manager": false,
-                "note": "deferred on both hosts: no Developer ID \
-                         signing, notarization or Homebrew tap on macOS; no Authenticode signing \
-                         or winget/Scoop manifest on Windows. The per-OS first-launch step is \
-                         documented in docs/quickstart.md sections 2 and 8.",
+                "note": "deferred on all three hosts: no Developer ID signing, notarization or \
+                         Homebrew tap on macOS; no Authenticode signing or winget/Scoop manifest \
+                         on Windows; no distribution signing or distro package (pacman, deb) on \
+                         Linux. The per-OS first-launch step is documented in docs/quickstart.md \
+                         sections 2, 8 and 9.",
             },
         });
         if let Some(audit) = &self.account {

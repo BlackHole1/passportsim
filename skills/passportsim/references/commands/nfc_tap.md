@@ -4,9 +4,9 @@
 
 Tap the NFC card with a virtual phone: read or write NDEF, or send raw frames.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_nfc_tap` | `nfc.tap` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_nfc_tap` | `nfc.tap` | yes | yes | yes | yes |
 
 ## Synopsis
 

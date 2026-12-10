@@ -7,15 +7,16 @@ firmware corpus, no device, no Bun, Node, Python or QEMU, and no ROM download.
 
 ## Supported hosts
 
-macOS 27 or newer on Apple silicon (`aarch64-apple-darwin`), and Windows 10 1903 or newer on x64
-(`x86_64-pc-windows-msvc`, section 8). Linux is not supported.
+macOS 27 or newer on Apple silicon (`aarch64-apple-darwin`), Windows 10 1903 or newer on x64
+(`x86_64-pc-windows-msvc`, section 8), and Linux on x86_64 or aarch64 with glibc
+(`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, section 9).
 
 ## 1. Get the package
 
 To install a release, run `curl -fsSL https://passportsim.bugs.cc/install.sh | sh` on macOS or
-`irm https://passportsim.bugs.cc/install.ps1 | iex` in PowerShell on Windows; it installs into your
-user directory and prints how to run `passportsim`. To build a package from a checkout instead,
-with no installer and no `PATH` edit:
+Linux, or `irm https://passportsim.bugs.cc/install.ps1 | iex` in PowerShell on Windows; it installs
+into your user directory and prints how to run `passportsim`. To build a package from a checkout
+instead, with no installer and no `PATH` edit:
 
 <!-- quickstart: not-run - it writes into `target/package/`, which the test does itself with its own output directory -->
 
@@ -65,7 +66,7 @@ such a build carries no payload (no embedded demo), which `--version` says (sect
 The binary is **not signed and not notarized**. If the archive came through a browser or from
 another machine, clear the quarantine attribute once:
 
-<!-- quickstart: run exit=0 -->
+<!-- quickstart: not-run - the quarantine attribute is macOS-only; a Linux package carries none -->
 
 ```sh
 xattr -dr com.apple.quarantine .
@@ -185,10 +186,13 @@ No configuration file and no corpus is needed.
 A **corpus id** is a short local name for a firmware image, so `start official` can replace a
 path. Ids are not built in; each machine defines its own in `corpus.toml` in the config directory:
 
-| Role | macOS | Windows |
-|---|---|---|
-| config directory (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| data root (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| Role | macOS | Windows | Linux |
+|---|---|---|---|
+| config directory (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| data root (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+On Linux the XDG variables default to `~/.config`, `~/.local/share` and `~/.cache` when unset; the
+runtime directory and logs are in `~/.passportsim/`.
 
 One table per id. The file keys are `bin` (merged flash image), `elf` (app ELF), `boot_elf`
 (bootloader ELF) and `pt` (partition table); only `bin` is required. `sha256` pins each file with
@@ -306,7 +310,7 @@ hashed rules need the host's own `~/.config/passportsim/secrets-check.toml`; wit
 says `secrets.hashed_rules: false`.
 
 Packages are not signed and there is no Homebrew, winget or Scoop package; the first-launch steps
-of sections 2 and 8 replace that.
+of sections 2, 8 and 9 replace that.
 
 ## 8. Windows
 
@@ -328,7 +332,8 @@ in the `windows` block of `receipt.json`.
 bytes differ between hosts. `--payload-from` takes both from a macOS package of the same commit,
 checks the demo, builds the rest, and refuses unless the whole payload matches the macOS package
 file for file; both receipts then carry the same `payload.sha256`. Without it, the Windows package
-has its own wasm core and no demo. There is no Windows on Arm package.
+has its own wasm core and no demo. A release builds its Linux packages the same way, so every
+package of a release carries one payload. There is no Windows on Arm package.
 
 **First launch on Windows.** The `.exe` is not signed, so SmartScreen shows "Windows protected your
 PC": choose **More info**, then **Run anyway**. Or clear the download mark in PowerShell:
@@ -365,7 +370,94 @@ outlives the console that started it; `passportsim serve --stop` ends it.
 Directory roles come from Windows known folders, not from `%USERPROFILE%` or `%LOCALAPPDATA%`.
 To move all of them, set `PASSPORTSIM_HOME=<dir>`.
 
-## 9. Next
+## 9. Linux
+
+The Linux package is built for `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu` with the
+default features, like the macOS and Windows packages: it needs glibc 2.34 or newer and no GTK.
+Real-device flashing is the one thing a release package does not do, because it is built without
+feature `device`; a source build can add it, together with the GTK4 confirmation dialog described
+below.
+
+### Install
+
+The `.deb` files, the `PKGBUILD` and the archives come from the
+[releases page](https://github.com/BlackHole1/passportsim/releases). Every Linux package needs
+glibc 2.34 or newer: Debian 12 or newer, Ubuntu 22.04 or newer, or any distribution with
+glibc 2.34+. The `.tar.gz` archives have the same floor.
+
+**The installer**, the same one-liner as macOS. It unpacks into
+`~/.local/lib/passportsim/<version>/` and links `~/.local/bin/passportsim`, with no administrator
+rights:
+
+<!-- quickstart: not-run - it downloads a release and installs it into the user's own directories -->
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+It installs no udev rule: for device access, join group `uucp` (Arch) or `dialout` (Debian and
+Ubuntu), or install the release's `70-passportsim.rules` into `/etc/udev/rules.d/` yourself.
+
+**Debian and Ubuntu.** Each release carries `passportsim_<version>_amd64.deb` and
+`passportsim_<version>_arm64.deb`, listed in `SHA256SUMS.txt`. Install the one for your
+architecture; it depends only on `libc6` and `libgcc-s1`, which every system has:
+
+<!-- quickstart: not-run - it installs a system package, so it needs the release file and administrator rights -->
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+It writes `/usr/lib/passportsim/` (the package tree), `/usr/bin/passportsim` and
+`/usr/lib/udev/rules.d/70-passportsim.rules`. There is no APT repository: upgrade by installing the
+next release's `.deb`.
+
+**Arch Linux.** Each release carries a rendered `PKGBUILD` for the package `passportsim-bin`
+(depends only on `glibc` and `gcc-libs`); it downloads the release archive and
+`70-passportsim.rules` and checks their SHA-256. Download the `PKGBUILD` into an empty directory,
+then build and install it:
+
+<!-- quickstart: not-run - it builds and installs a system package from the network -->
+
+```sh
+makepkg -si
+```
+
+It installs the same layout as the `.deb`, plus `/usr/share/licenses/passportsim-bin/LICENSE`.
+
+**The udev rule** installed by both packages tags the Passport's USB Serial/JTAG node (USB ID
+`303a:1001`) with `uaccess`, so the user logged in at the seat can open `/dev/ttyACM<n>` without
+joining `uucp` or `dialout`, and sets `ID_MM_DEVICE_IGNORE=1` so ModemManager does not probe it.
+After installing, unplug and replug the Passport.
+
+To build from source, `cargo build -p pemu-cli --release --features gtk,pemu-host/device` enables
+real-device flashing and the GTK4 confirmation dialog; install the GTK development files and
+`pkg-config` first (Arch `gtk4`, Debian and Ubuntu `libgtk-4-dev`). The dialog works on Wayland and
+X11. Without feature `gtk`, without a display or when GTK fails to initialize, confirmation falls
+back to the terminal one-time code; a daemon with no console refuses the flash with
+`E_PLAN_REFUSED`.
+
+<!-- quickstart: not-run - it builds the workspace into the checkout's `target/` -->
+
+```sh
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
+```
+
+Directories, in a package built for Linux:
+
+| Role | Linux |
+|---|---|
+| config directory | `$XDG_CONFIG_HOME/passportsim/` (default `~/.config/passportsim/`) |
+| data root | `$XDG_DATA_HOME/passportsim/` (default `~/.local/share/passportsim/`) |
+| cache | `$XDG_CACHE_HOME/passportsim/` (default `~/.cache/passportsim/`) |
+| runtime and logs | `~/.passportsim/` |
+
+Real-device flashing (feature `device`) opens only `/dev/ttyACM<n>` ports whose USB ID is
+`303a:1001` (Espressif USB Serial/JTAG); `/dev/ttyUSB*` is refused. The udev rule both packages
+install covers the user logged in at the seat; without it (an `install.sh` install), the user must
+be in group `uucp` (Arch) or `dialout` (Debian and Ubuntu).
+
+## 10. Next
 
 - [commands/index.md](commands/index.md): every command with its MCP tool, HTTP route and scenario
   step (generated).

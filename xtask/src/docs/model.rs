@@ -9,7 +9,7 @@ use pemu_api::host_support::{self, Host, Hosts};
 use pemu_api::spec::CommandSpec;
 
 /// Every supported host, in the order every generated column uses.
-pub const HOSTS: [Host; 3] = [Host::MacOs, Host::Windows, Host::Browser];
+pub const HOSTS: [Host; 4] = [Host::MacOs, Host::Windows, Host::Linux, Host::Browser];
 
 /// One registered command, with everything the generators need beside its spec.
 #[derive(Clone, Copy)]
@@ -53,7 +53,7 @@ impl Command {
 }
 
 /// The full host matrix of one command: the `host_support::TABLE` row, if any, with `native_only`
-/// applied (the annotation is the browser/native split, the table is the two native hosts).
+/// applied (the annotation is the browser/native split, the table is the native hosts).
 /// `check_table` already rejects a row that claims the browser for a `native_only` command, so
 /// the two never disagree in the other direction.
 pub fn hosts_of(spec: &CommandSpec) -> Hosts {

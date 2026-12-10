@@ -13,7 +13,7 @@ Run unmodified ESP-IDF firmware in your browser or on your desktop.
 **Try it online: [passportsim.bugs.cc](https://passportsim.bugs.cc)**, nothing to install.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Hosts](https://img.shields.io/badge/hosts-macOS%20%7C%20Windows-lightgrey.svg)
+![Hosts](https://img.shields.io/badge/hosts-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 ![Web](https://img.shields.io/badge/web-WebAssembly-654ff0.svg)
 ![MCP](https://img.shields.io/badge/agents-MCP-black.svg)
 
@@ -41,8 +41,11 @@ firmware on the page.
 Install the CLI from the latest release:
 
 ```sh
-curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS (Apple silicon)
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS (Apple silicon), Linux
 ```
+
+On Debian, Ubuntu and Arch Linux, each release also carries a `.deb` and a `PKGBUILD`; see
+[quickstart section 9](docs/quickstart.md#9-linux).
 
 ```powershell
 irm https://passportsim.bugs.cc/install.ps1 | iex           # Windows x64 (PowerShell)
@@ -125,8 +128,8 @@ directory.
 |---|---|
 | macOS on Apple silicon | Supported |
 | Windows 10 or newer, x64 | Supported |
+| Linux x86_64 and aarch64 (glibc) | Supported |
 | Browsers | Chrome, Edge, Firefox and Safari |
-| Linux | Not supported |
 
 ## Learn more
 

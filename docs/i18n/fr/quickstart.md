@@ -8,12 +8,13 @@ téléchargement de ROM.
 
 ## Hôtes pris en charge
 
-macOS 27 ou plus récent sur puce Apple (`aarch64-apple-darwin`), et Windows 10 1903 ou plus récent
-sur x64 (`x86_64-pc-windows-msvc`, section 8). Linux n'est pas pris en charge.
+macOS 27 ou plus récent sur puce Apple (`aarch64-apple-darwin`), Windows 10 1903 ou plus récent sur
+x64 (`x86_64-pc-windows-msvc`, section 8), et Linux sur x86_64 ou aarch64 avec glibc
+(`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, section 9).
 
 ## 1. Obtenir le paquet
 
-Pour installer une version publiée, lancez `curl -fsSL https://passportsim.bugs.cc/install.sh | sh` sous macOS ou
+Pour installer une version publiée, lancez `curl -fsSL https://passportsim.bugs.cc/install.sh | sh` sous macOS ou Linux, ou
 `irm https://passportsim.bugs.cc/install.ps1 | iex` dans PowerShell sous Windows ; l'installation se
 fait dans votre dossier utilisateur et indique comment lancer `passportsim`. Pour construire un
 paquet depuis une copie du dépôt, sans installeur ni `PATH` à modifier :
@@ -175,10 +176,14 @@ Un **identifiant de corpus** est un nom court, propre à la machine, qui désign
 firmware : `start official` remplace ainsi un chemin. Les identifiants ne sont pas intégrés ;
 chaque machine définit les siens dans `corpus.toml`, dans le dossier de configuration :
 
-| Rôle | macOS | Windows |
-|---|---|---|
-| dossier de configuration (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| racine des données (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| Rôle | macOS | Windows | Linux |
+|---|---|---|---|
+| dossier de configuration (`corpus.toml`, `config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| racine des données (`corpus/`, `artifacts/`, `audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+Sous Linux, les variables XDG valent par défaut `~/.config`, `~/.local/share` et `~/.cache`
+lorsqu'elles ne sont pas définies ; le dossier d'exécution et les journaux sont dans
+`~/.passportsim/`.
 
 Une table par identifiant. Les clés de fichiers sont `bin` (image flash fusionnée), `elf` (ELF de
 l'application), `boot_elf` (ELF du bootloader) et `pt` (table des partitions) ; seule `bin` est
@@ -301,7 +306,7 @@ et échoue à la moindre détection. Les règles hachées ont besoin du fichier
 `secrets.hashed_rules: false`.
 
 Les paquets ne sont pas signés et il n'existe ni paquet Homebrew, ni winget, ni Scoop ; les étapes
-de premier lancement des sections 2 et 8 les remplacent.
+de premier lancement des sections 2, 8 et 9 les remplacent.
 
 ## 8. Windows
 
@@ -323,7 +328,8 @@ octets du cœur wasm diffèrent d'un hôte à l'autre. `--payload-from` prend le
 macOS du même commit, vérifie la démo, construit le reste et refuse de continuer si le payload
 complet ne correspond pas, fichier par fichier, à celui du paquet macOS ; les deux reçus portent
 alors le même `payload.sha256`. Sans cette option, le paquet Windows a son propre cœur wasm et pas
-de démo. Il n'existe pas de paquet pour Windows on Arm.
+de démo. Une release construit ses paquets Linux de la même façon, si bien que tous les paquets
+d'une release portent le même payload. Il n'existe pas de paquet pour Windows on Arm.
 
 **Premier lancement sous Windows.** Le `.exe` n'est pas signé : SmartScreen affiche « Windows a
 protégé votre ordinateur ». Choisissez **Informations complémentaires**, puis **Exécuter quand
@@ -354,7 +360,90 @@ Tout le reste fonctionne comme décrit plus haut, avec `.\passportsim.exe` à la
 Les rôles de dossiers viennent des dossiers connus de Windows (known folders), et non de
 `%USERPROFILE%` ou `%LOCALAPPDATA%`. Pour tous les déplacer, définissez `PASSPORTSIM_HOME=<dir>`.
 
-## 9. Pour aller plus loin
+## 9. Linux
+
+Le paquet Linux est construit pour `x86_64-unknown-linux-gnu` et `aarch64-unknown-linux-gnu` avec
+les fonctionnalités par défaut, comme les paquets macOS et Windows : il demande glibc 2.34 ou plus
+récent et pas GTK. Le flashage d'un appareil réel est la seule chose qu'un paquet de release ne fait
+pas, car il est construit sans la fonctionnalité `device` ; une construction depuis les sources peut
+l'ajouter, avec la boîte de dialogue de confirmation GTK4 décrite plus bas.
+
+### Installation
+
+Les fichiers `.deb`, le `PKGBUILD` et les archives viennent de la
+[page des releases](https://github.com/BlackHole1/passportsim/releases). Tout paquet Linux demande
+glibc 2.34 ou plus récent : Debian 12 ou plus récent, Ubuntu 22.04 ou plus récent, ou toute
+distribution avec glibc 2.34+. Les archives `.tar.gz` ont le même plancher.
+
+**L'installeur**, la même ligne que sous macOS. Il décompresse dans
+`~/.local/lib/passportsim/<version>/` et crée le lien `~/.local/bin/passportsim`, sans droits
+d'administrateur :
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+Il n'installe aucune règle udev : pour l'accès au périphérique, rejoignez le groupe `uucp` (Arch) ou
+`dialout` (Debian et Ubuntu), ou installez vous-même le `70-passportsim.rules` de la release dans
+`/etc/udev/rules.d/`.
+
+**Debian et Ubuntu.** Chaque release fournit `passportsim_<version>_amd64.deb` et
+`passportsim_<version>_arm64.deb`, listés dans `SHA256SUMS.txt`. Installez celui de votre
+architecture ; il ne dépend que de `libc6` et `libgcc-s1`, présents sur tout système :
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+Il écrit `/usr/lib/passportsim/` (l'arborescence du paquet), `/usr/bin/passportsim` et
+`/usr/lib/udev/rules.d/70-passportsim.rules`. Il n'y a pas de dépôt APT : pour mettre à jour,
+installez le `.deb` de la release suivante.
+
+**Arch Linux.** Chaque release fournit un `PKGBUILD` déjà rendu pour le paquet `passportsim-bin`
+(ne dépend que de `glibc` et `gcc-libs`) ; il télécharge l'archive de la release et
+`70-passportsim.rules` et vérifie leur SHA-256. Téléchargez le `PKGBUILD` dans un dossier vide,
+puis construisez et installez :
+
+```sh
+makepkg -si
+```
+
+Il installe la même arborescence que le `.deb`, plus
+`/usr/share/licenses/passportsim-bin/LICENSE`.
+
+**La règle udev** installée par les deux paquets marque le nœud USB Serial/JTAG du Passport (ID USB
+`303a:1001`) avec `uaccess`, pour que l'utilisateur connecté à la session ouvre `/dev/ttyACM<n>`
+sans rejoindre `uucp` ni `dialout`, et définit `ID_MM_DEVICE_IGNORE=1` pour que ModemManager ne le
+sonde pas. Après l'installation, débranchez puis rebranchez le Passport.
+
+Pour construire depuis les sources, `cargo build -p pemu-cli --release --features
+gtk,pemu-host/device` active le flashage d'un appareil réel et la boîte de dialogue de confirmation
+GTK4 ; installez d'abord les fichiers de développement GTK et `pkg-config` (`gtk4` sous Arch,
+`libgtk-4-dev` sous Debian et Ubuntu). La boîte de dialogue fonctionne sous Wayland et sous X11.
+Sans la fonctionnalité `gtk`, sans affichage ou si GTK ne s'initialise pas, la confirmation retombe
+sur le code à usage unique du terminal ; un démon sans console refuse le flashage avec
+`E_PLAN_REFUSED`.
+
+```sh
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
+```
+
+Dossiers, dans un paquet construit pour Linux :
+
+| Rôle | Linux |
+|---|---|
+| dossier de configuration | `$XDG_CONFIG_HOME/passportsim/` (par défaut `~/.config/passportsim/`) |
+| racine des données | `$XDG_DATA_HOME/passportsim/` (par défaut `~/.local/share/passportsim/`) |
+| cache | `$XDG_CACHE_HOME/passportsim/` (par défaut `~/.cache/passportsim/`) |
+| exécution et journaux | `~/.passportsim/` |
+
+Le flashage d'un appareil réel (fonctionnalité `device`) n'ouvre que les ports `/dev/ttyACM<n>`
+dont l'identifiant USB est `303a:1001` (USB Serial/JTAG d'Espressif) ; `/dev/ttyUSB*` est refusé.
+La règle udev qu'installent les deux paquets couvre l'utilisateur connecté à la session ; sans elle
+(installation par `install.sh`), l'utilisateur doit appartenir au groupe `uucp` (Arch) ou `dialout`
+(Debian et Ubuntu).
+
+## 10. Pour aller plus loin
 
 - [commands/index.md](../../commands/index.md) : chaque commande avec son outil MCP, sa route HTTP
   et son étape de scénario (généré, en anglais).

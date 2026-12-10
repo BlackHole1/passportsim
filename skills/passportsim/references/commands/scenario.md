@@ -4,9 +4,9 @@
 
 Run or validate a scenario file, and write the JUnit report.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_scenario` | none | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_scenario` | none | yes | yes | yes | yes |
 
 ## Synopsis
 

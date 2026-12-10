@@ -4,9 +4,9 @@
 
 Advance virtual time, or wait until a matcher fires.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_run` | `wait` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_run` | `wait` | yes | yes | yes | yes |
 
 ## Synopsis
 

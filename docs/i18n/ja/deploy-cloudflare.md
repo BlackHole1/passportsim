@@ -61,9 +61,10 @@ PEMU_E2E_CLOUDFLARE_URL=http://127.0.0.1:8787/ PEMU_E2E_CLOUDFLARE_IMAGE=<a merg
 
 | ワークフロー | 実行のきっかけ | 内容 |
 |---|---|---|
-| `pr-check.yml` | プルリクエスト、`main` へのプッシュ | macOS と Windows で `cargo xtask ci t0`(`--group` で並列のジョブに分割)、macOS でページの型チェックと Playwright のテスト(Chromium、Firefox、WebKit)。ランナーにはファームウェアコーパスがないため、コーパスのテストは SKIPPED-CORPUS と報告されます。 |
+| `pr-check.yml` | プルリクエスト、`main` へのプッシュ | macOS、Windows、Linux で `cargo xtask ci t0`(`--group` で並列のジョブに分割)、macOS でページの型チェックと Playwright のテスト(Chromium、Firefox、WebKit)。ランナーにはファームウェアコーパスがないため、コーパスのテストは SKIPPED-CORPUS と報告されます。 |
 | `deploy-web.yml` | 手動、または `release.yml` から | macOS で Web バンドルをパッケージし、`wrangler deploy` でデプロイして、公開中のサイトを確認します。 |
-| `release.yml` | Actions タブから手動 | `v*` タグから次のバージョンを算出し(指定があればそれを使い)、そのバージョンで macOS arm64 と Windows x64 のパッケージを作り、タグを付け、自動生成のリリースノート、アーカイブ、`SHA256SUMS.txt` を含む GitHub Release を公開してから、Web バンドルをデプロイします。 |
+| `release.yml` | Actions タブから手動 | `v*` タグから次のバージョンを算出し(指定があればそれを使い)、そのバージョンで macOS arm64、Windows x64、Linux x86_64/aarch64 のパッケージを作り、タグを付け、自動生成のリリースノート、アーカイブ、`passportsim_<version>_amd64.deb`、`passportsim_<version>_arm64.deb`、`70-passportsim.rules`、`PKGBUILD`、`SHA256SUMS.txt` を含む GitHub Release を公開してから、Web バンドルをデプロイします。 |
+| `linux-packages.yml` | `release.yml` から、または任意のブランチで手動 | Debian 12 コンテナで Linux x86_64/aarch64 のアーカイブと `.deb` を作り、そこで各 `.deb` をインストールし、そのハッシュから `PKGBUILD` を生成します。手動実行では何も公開せず、実行の `linux-packages` アーティファクトにファイルと `SHA256SUMS.txt` が入ります。 |
 
 リポジトリの設定(Settings、Secrets and variables、Actions。シークレットはデプロイジョブが使う `production` 環境に置いても構いません)：
 
@@ -73,6 +74,7 @@ PEMU_E2E_CLOUDFLARE_URL=http://127.0.0.1:8787/ PEMU_E2E_CLOUDFLARE_IMAGE=<a merg
 | `CLOUDFLARE_ACCOUNT_ID` | secret | Worker が属するアカウント。 |
 | `CF_CUSTOM_DOMAIN` | variable、任意 | デプロイのたびに宣言するカスタムドメイン。 |
 | `CF_WORKER_NAME` | variable、任意 | `passportsim` 以外の Worker 名。 |
+| `DEB_MAINTAINER` | variable、リリースに必須 | `Name <email>`：`.deb` の `Maintainer` と `PKGBUILD` の `# Maintainer:` 行。未設定だとリリースは失敗します。 |
 | `DEMO_SITE_URL` | variable、任意 | デモファームウェアをダウンロードする、デプロイ済みのサイト(後述)。 |
 | `DEMO_BUNDLE_SHA256` | variable、任意 | そのサイトの `official.pebundle` を展開した内容の SHA-256(サイトは gzip で圧縮して配信します)。 |
 

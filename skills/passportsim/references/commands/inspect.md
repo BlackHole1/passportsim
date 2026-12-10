@@ -4,9 +4,9 @@
 
 Read the guest's tasks, heap, NVS, LVGL objects and fidelity table.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_inspect` | `inspect.expect` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_inspect` | `inspect.expect` | yes | yes | yes | yes |
 
 ## Synopsis
 

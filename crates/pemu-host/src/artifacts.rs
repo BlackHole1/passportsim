@@ -1,7 +1,7 @@
 //! The per-instance artifact directory.
 //!
 //! Every path an agent sees is relative and forward-slashed, so goldens, receipts and committed
-//! examples are identical on macOS and Windows and carry no user name; [`ArtifactDir::write`] is
+//! examples are identical on every native host and carry no user name; [`ArtifactDir::write`] is
 //! the only way to create an artifact and returns that relative path. A path is refused if it is
 //! absolute, names a drive, or holds `..` or a backslash, and then checked again against the
 //! canonical root (case-insensitive, as APFS and NTFS are), because a symlink inside the root is
@@ -35,7 +35,8 @@ pub enum PathRefusal {
     /// The path is absolute, or names a drive or a UNC share.
     Absolute,
     Parent,
-    /// The path holds a backslash, a separator on Windows and an ordinary character on macOS.
+    /// The path holds a backslash, a separator on Windows and an ordinary character on macOS and
+    /// Linux.
     Backslash,
     /// A component is not `[a-z0-9][a-z0-9._-]*`.
     Name(String),
@@ -50,8 +51,8 @@ impl fmt::Display for PathRefusal {
             }
             PathRefusal::Parent => f.write_str("an artifact path cannot hold `..`"),
             PathRefusal::Backslash => f.write_str(
-                "an artifact path separates with `/` on both hosts; a backslash is a file-name \
-                 character on macOS and a separator on Windows",
+                "an artifact path separates with `/` on every native host; a backslash is a \
+                 file-name character on macOS and Linux and a separator on Windows",
             ),
             PathRefusal::Name(part) => write!(
                 f,

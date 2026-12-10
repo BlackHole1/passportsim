@@ -4,8 +4,8 @@
 //! - `--tcp` binds 127.0.0.1 on an auto-assigned port: `rfc2217://` flashes and resets, `socket://`
 //!   monitors. `--auto-download` resets a raw esptool client's instance into download mode on its
 //!   first `SYNC`.
-//! - `--pty` opens a macOS pseudo-terminal, data only; elsewhere it is `E_HOST_UNSUPPORTED` with
-//!   the TCP form as the hint.
+//! - `--pty` opens a pseudo-terminal on macOS or Linux, data only; on Windows it is
+//!   `E_HOST_UNSUPPORTED` with the TCP form as the hint.
 //! - `--close` stops the endpoints, hands the instance back and reports its final virtual time.
 //!
 //! The clock: by default (`--clock endpoint`) the endpoint takes the lease and runs the session on
@@ -317,7 +317,7 @@ pub fn input_schema() -> Schema {
         "properties": {
             "instance": instance_schema(),
             "tcp": { "type": "boolean", "description": "Open the TCP endpoint on 127.0.0.1." },
-            "pty": { "type": "boolean", "description": "Open a pty (macOS, data only)." },
+            "pty": { "type": "boolean", "description": "Open a pty (macOS and Linux, data only)." },
             "auto_download": { "type": "boolean", "description": "Reset to download on a raw SYNC." },
             "clock": { "type": "string", "enum": ["endpoint", "agent"], "description": "Who drives time (endpoint)." },
             "close": { "type": "boolean", "description": "Close the endpoints." }
@@ -690,16 +690,17 @@ mod tests {
     }
 
     #[test]
-    fn pty_is_refused_off_macos_with_the_tcp_hint() {
+    fn pty_is_refused_off_unix_with_the_tcp_hint() {
         let result = check_host("pty");
-        if cfg!(target_os = "macos") {
+        if cfg!(any(target_os = "macos", target_os = "linux")) {
             assert!(result.is_ok());
         } else {
-            let error = result.expect_err("not macOS");
+            let error = result.expect_err("not macOS or Linux");
             assert_eq!(error.code, E_HOST_UNSUPPORTED);
             assert!(error.hint.unwrap_or_default().contains("tcp"));
         }
         assert!(host_support::hosts("endpoint --pty").has(Host::MacOs));
+        assert!(host_support::hosts("endpoint --pty").has(Host::Linux));
         assert!(!host_support::hosts("endpoint --pty").has(Host::Windows));
     }
 

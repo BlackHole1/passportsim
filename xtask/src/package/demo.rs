@@ -176,25 +176,33 @@ fn absent(reason: impl Into<String>) -> Found {
 }
 
 /// Looks for the demo on this host. A host without the corpus gets [`Found::Absent`]. The corpus is
-/// resolved from the home role, never from the repository at `_root`.
+/// resolved from the config and data roles, never from the repository at `_root`.
 pub fn find(_root: &Path) -> Result<Found, String> {
-    if !cfg!(target_os = "macos") {
+    if cfg!(windows) {
         return Ok(absent(
-            "the firmware corpus is macOS-only; a Windows package takes \
-             the demo of a macOS package with `--payload-from <package directory>`",
+            "the firmware corpus is not on a Windows host; a Windows package takes \
+             the demo of a macOS or Linux package with `--payload-from <package directory>`",
         ));
     }
-    let Ok(home) = hostdirs::home() else {
-        return Ok(absent("the home role does not resolve on this host"));
+    let dirs = hostdirs::HostDirs::from_process();
+    let (Ok(home), Ok(config_dir)) = (dirs.home(), dirs.config()) else {
+        return Ok(absent(
+            "the home and config roles do not resolve on this host",
+        ));
     };
-    let map = home.join(crate::ci::corpus::CORPUS_FILE);
-    let Ok(text) = std::fs::read_to_string(&map) else {
+    let Ok(config) = hostdirs::read_config(&dirs) else {
+        return Ok(absent("the config file of the config role does not parse"));
+    };
+    let Ok(data_root) = hostdirs::data_root_of(&dirs, config.as_deref()) else {
+        return Ok(absent("the data root role does not resolve on this host"));
+    };
+    let Ok(text) = std::fs::read_to_string(config_dir.join(crate::ci::corpus::CORPUS_FILE)) else {
         return Ok(absent(
             "no firmware corpus map in the config role; a checkout without the \
              corpus packages without the demo",
         ));
     };
-    Ok(from_map(&text, &home))
+    Ok(from_map_at(&text, &home, &data_root, &PINNED_PREFIXES))
 }
 
 /// One file of the demo, read and checked against both pins and the secret-pattern rules.
@@ -231,13 +239,21 @@ const FILES: [FileKind; 2] = [
     },
 ];
 
-/// [`find`] with the corpus text and home role given, so a test needs no host corpus.
+/// [`find`] with the corpus text and home role given, for tests: the data root is the macOS
+/// default below that home.
+#[cfg(test)]
 pub fn from_map(text: &str, home: &Path) -> Found {
     from_map_with(text, home, &PINNED_PREFIXES)
 }
 
 /// [`from_map`] with the prefixes given: a synthetic test file cannot match the real prefix.
+#[cfg(test)]
 pub fn from_map_with(text: &str, home: &Path, pins: &[(&str, &str)]) -> Found {
+    from_map_at(text, home, &home.join(hostdirs::DEFAULT_DATA_ROOT), pins)
+}
+
+/// [`from_map_with`] with the data root given, which is where the upstream checkout sits.
+fn from_map_at(text: &str, home: &Path, data_root: &Path, pins: &[(&str, &str)]) -> Found {
     let table: toml::Table = match text.parse() {
         Ok(table) => table,
         Err(_) => return absent("the firmware corpus map does not parse as TOML"),
@@ -261,13 +277,13 @@ pub fn from_map_with(text: &str, home: &Path, pins: &[(&str, &str)]) -> Found {
     let (Some(bin), Some(elf)) = (files.first(), files.get(1)) else {
         return absent("the demo bundle needs both the merged image and the application ELF");
     };
-    let Some(license) = upstream_license(&bin.dir, home) else {
+    let Some(license) = upstream_license(&bin.dir, data_root) else {
         return absent(
             "the upstream MIT license text of the demo is not on this host, and a binary is \
              never shipped without its license",
         );
     };
-    let commit = match upstream_head(&upstream_dir(home)) {
+    let commit = match upstream_head(&upstream_dir(data_root)) {
         Head::At(head) if head == UPSTREAM_COMMIT => CommitCheck::Rechecked,
         Head::At(head) => {
             return absent(format!(
@@ -605,8 +621,8 @@ fn check_file(
     })
 }
 
-fn upstream_dir(home: &Path) -> PathBuf {
-    home.join(hostdirs::DEFAULT_DATA_ROOT).join(UPSTREAM_DIR)
+fn upstream_dir(data_root: &Path) -> PathBuf {
+    data_root.join(UPSTREAM_DIR)
 }
 
 /// Sentences every copy of the MIT licence carries. The header alone is not enough, because the
@@ -618,10 +634,10 @@ const MIT_MARKERS: [&str; 3] = [
 ];
 
 /// The upstream MIT license text: beside the image first, then in the checkout it was built from.
-fn upstream_license(image_dir: &Path, home: &Path) -> Option<String> {
+fn upstream_license(image_dir: &Path, data_root: &Path) -> Option<String> {
     [
         image_dir.join("LICENSE"),
-        upstream_dir(home).join("LICENSE"),
+        upstream_dir(data_root).join("LICENSE"),
     ]
     .into_iter()
     .find_map(|path| std::fs::read_to_string(path).ok())

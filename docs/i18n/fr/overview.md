@@ -39,7 +39,7 @@ la même machine tourne derrière une ligne de commande, un démon ou une page w
 ## Déterminisme
 
 La même image avec les mêmes entrées donne les mêmes instructions, la même console et les mêmes
-pixels sous macOS et sous Windows. Chaque exécution de CI, sur l'un ou l'autre hôte, compare un
+pixels sous macOS, sous Linux et sous Windows. Chaque exécution de CI, sur chaque hôte, compare un
 scénario fixe, instruction par instruction et pixel par pixel, à un golden enregistré sous macOS et
 versionné.
 
@@ -90,8 +90,8 @@ Elle peut être servie par `passportsim serve`, par `just run` ou comme site sta
   d'annulation d'écho lit du silence, et la ligne de commande enregistre le son en fichiers WAV au
   lieu de le jouer.
 - **Pas de port série.** Les outils série se connectent en TCP (`rfc2217://` ou `socket://`) ; un
-  pty n'est disponible que sous macOS.
+  pty n'est disponible que sous macOS et sous Linux.
 - **Flasher un appareil réel** demande la ligne de commande compilée depuis les sources avec la
   fonctionnalité `device` ; la page web ne flashe jamais d'appareil.
-- **Hôtes.** macOS sur puce Apple et Windows 10 ou plus récent sur x64. Linux et les Mac Intel
-  n'ont pas de build.
+- **Hôtes.** macOS sur puce Apple, Windows 10 ou plus récent sur x64, et Linux sur x86_64 ou
+  aarch64 (glibc). Les Mac Intel n'ont pas de build.

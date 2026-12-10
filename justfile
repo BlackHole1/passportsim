@@ -74,7 +74,8 @@ check-web:
     bun run typecheck
     bun run typecheck:e2e
 
-# The CI tier T0 on this machine.
+# The CI tier T0 on this machine. On Linux it lints the GTK dialog, so it needs libgtk-4-dev
+# (Arch `gtk4`) and `pkg-config`.
 ci:
     cargo xtask ci t0
 

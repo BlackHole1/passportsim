@@ -290,12 +290,12 @@ fn init_writes_a_private_hash_file_and_prints_counts_only() {
         out.contains("1 cardid chunk(s) skipped as NVS page headers"),
         "{out}"
     );
-    // Owner-only on both hosts, through the product's own check; the mode bits are the macOS
+    // Owner-only on every host, through the product's own check; the mode bits are the POSIX
     // spelling of it.
     pemu_host::platform::owner_only()
         .check(&home.env.hash_file)
         .expect("the hash file is owner-only");
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let mode = |p: &std::path::Path| std::fs::metadata(p).expect("meta").permissions().mode();
@@ -445,7 +445,7 @@ fn load_refuses_missing_shared_or_garbled_files() {
     widen(&home.env.hash_file, &text);
     let err = hashed::load(&home.env.hash_file).expect_err("shared");
     assert!(err.to_string().contains("not owner-only"), "{err}");
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     assert!(err.to_string().contains("chmod 600"), "{err}");
     #[cfg(windows)]
     assert!(err.to_string().contains("--init"), "{err}");
@@ -458,16 +458,16 @@ fn load_refuses_missing_shared_or_garbled_files() {
 }
 
 /// Makes `path` hold `text` and be wider than owner-only, the way a copy or another tool leaves
-/// it: group and other readable on macOS; on Windows a file created without the protected
-/// descriptor, which carries its creator's default DACL and no `SE_DACL_PROTECTED`.
+/// it: group and other readable on macOS and Linux; on Windows a file created without the
+/// protected descriptor, which carries its creator's default DACL and no `SE_DACL_PROTECTED`.
 fn widen(path: &std::path::Path, text: &[u8]) {
-    #[cfg(target_os = "macos")]
+    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         std::fs::write(path, text).expect("write");
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).expect("chmod");
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(unix))]
     {
         std::fs::remove_file(path).expect("remove");
         std::fs::write(path, text).expect("a plain file");

@@ -4,9 +4,9 @@
 
 Show or take the clock lease, pace it, or step instructions.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_clock` | none | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_clock` | none | yes | yes | yes | yes |
 
 ## Synopsis
 

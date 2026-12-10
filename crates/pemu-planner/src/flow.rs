@@ -24,7 +24,8 @@ pub struct PortCandidate {
     pub pid: u16,
 }
 
-/// OS serial enumeration (IOKit on macOS, SetupAPI on Windows). Must not open any port.
+/// OS serial enumeration (IOKit on macOS, SetupAPI on Windows, sysfs on Linux). Must not open any
+/// port.
 pub trait Discovery {
     fn enumerate(&mut self) -> Result<Vec<PortCandidate>, String>;
 }
@@ -32,12 +33,12 @@ pub trait Discovery {
 /// The host's device-path predicate: outside feature `device` no code names a host serial device.
 pub trait DevicePaths {
     /// Whether `path` is a port the planner may flash through: a serial device, and on macOS a
-    /// call-out device (the `tty` twin is refused).
+    /// call-out device (the `tty` twin is refused), on Linux a `/dev/ttyACM<n>` node.
     fn is_flash_port(&self, path: &str) -> bool;
     fn case_insensitive(&self) -> bool;
-    /// The path an open of an accepted `port` goes through: the port itself on macOS, the
-    /// `\\.\` namespace form on Windows, because `COM10` and above are not reserved names and only
-    /// the namespace form says "device" for every n.
+    /// The path an open of an accepted `port` goes through: the port itself on macOS and Linux,
+    /// the `\\.\` namespace form on Windows, because `COM10` and above are not reserved names and
+    /// only the namespace form says "device" for every n.
     fn open_path(&self, port: &str) -> String {
         port.to_owned()
     }

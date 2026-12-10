@@ -33,7 +33,7 @@ flowchart LR
 
 ## 确定性
 
-相同的镜像和输入，在 macOS 和 Windows 上产生相同的指令、串口输出和像素。两种主机上的每次 CI 运行都会把一个固定场景与 macOS 上录制并提交的 golden 逐条指令、逐个像素地对比。
+相同的镜像和输入，在 macOS、Linux 和 Windows 上产生相同的指令、串口输出和像素。每台主机上的每次 CI 运行都会把一个固定场景与 macOS 上录制并提交的 golden 逐条指令、逐个像素地对比。
 
 ## 保真度
 
@@ -54,6 +54,6 @@ flowchart LR
 - **网页中的快照只存在于页面内。** 快照和回退历史(20 个时间点，每 2 秒一个)保存在页面内存中，无法导出；命令行有 `snapshot export`。
 - **部分模块只存储写入的值。** RMT、TWAI、UHCI、HMAC、数字签名模块、专用 GPIO、world controller 和 XTS-AES 没有实际行为，因此 flash 加密不可用。睡眠只能由定时器或 GPIO 电平唤醒。
 - **音频细节有差异。** 编解码器的麦克风增益不生效，回声消除的参考信号读到的是静音，命令行把声音保存为 WAV 文件而不是播放出来。
-- **没有真正的串口设备。** 串口工具通过 TCP 连接(`rfc2217://` 或 `socket://`)；pty 仅在 macOS 上可用。
+- **没有真正的串口设备。** 串口工具通过 TCP 连接(`rfc2217://` 或 `socket://`)；pty 在 macOS 和 Linux 上可用。
 - **烧录真实设备**需要从源码构建并启用 `device` 特性的命令行；网页从不烧录设备。
-- **主机。** 支持 Apple 芯片的 macOS 和 x64 的 Windows 10 或更新版本。Linux 和 Intel Mac 没有构建版本。
+- **主机。** 支持 Apple 芯片的 macOS、x64 的 Windows 10 或更新版本，以及 x86_64 或 aarch64 的 Linux(glibc)。Intel Mac 没有构建版本。

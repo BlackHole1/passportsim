@@ -6,11 +6,11 @@
 
 ## 支持的主机
 
-Apple 芯片上的 macOS 27 或更新版本(`aarch64-apple-darwin`)，以及 x64 上的 Windows 10 1903 或更新版本(`x86_64-pc-windows-msvc`，见第 8 节)。不支持 Linux。
+Apple 芯片上的 macOS 27 或更新版本(`aarch64-apple-darwin`)、x64 上的 Windows 10 1903 或更新版本(`x86_64-pc-windows-msvc`，见第 8 节)，以及使用 glibc 的 Linux(x86_64 或 aarch64，`x86_64-unknown-linux-gnu`、`aarch64-unknown-linux-gnu`，见第 9 节)。
 
 ## 1. 获取发布包
 
-安装发布版：macOS 上运行 `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`，Windows 上在 PowerShell 中运行 `irm https://passportsim.bugs.cc/install.ps1 | iex`。它安装到用户目录，并说明如何运行 `passportsim`。也可以在源码检出目录中构建发布包，这种方式没有安装程序，也不需要修改 `PATH`：
+安装发布版：macOS 和 Linux 上运行 `curl -fsSL https://passportsim.bugs.cc/install.sh | sh`，Windows 上在 PowerShell 中运行 `irm https://passportsim.bugs.cc/install.ps1 | iex`。它安装到用户目录，并说明如何运行 `passportsim`。也可以在源码检出目录中构建发布包，这种方式没有安装程序，也不需要修改 `PATH`：
 
 ```sh
 cargo run -q -p xtask -- package --target aarch64-apple-darwin
@@ -135,10 +135,12 @@ printf '%s' '{"report":{"bundled_roms":[],"corpus":[]}}' | ./passportsim doctor 
 
 **语料库 id** 是本机为固件镜像起的短名称，这样 `start official` 就可以代替路径。id 不是内置的，每台机器在配置目录中的 `corpus.toml` 里自行定义：
 
-| 角色 | macOS | Windows |
-|---|---|---|
-| 配置目录(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` |
-| 数据根目录(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` |
+| 角色 | macOS | Windows | Linux |
+|---|---|---|---|
+| 配置目录(`corpus.toml`、`config.toml`) | `~/.config/passportsim/` | `%APPDATA%\passportsim\` | `$XDG_CONFIG_HOME/passportsim/` |
+| 数据根目录(`corpus/`、`artifacts/`、`audio/`) | `~/Library/Application Support/passportsim/` | `%LOCALAPPDATA%\passportsim\data\` | `$XDG_DATA_HOME/passportsim/` |
+
+在 Linux 上，XDG 变量未设置时默认为 `~/.config`、`~/.local/share` 和 `~/.cache`；运行时目录和日志位于 `~/.passportsim/`。
 
 每个 id 一张表。文件键有 `bin`(合并的 flash 镜像)、`elf`(应用 ELF)、`boot_elf`(引导程序 ELF)和 `pt`(分区表)；只有 `bin` 是必需的。`sha256` 用完整的 64 字符摘要固定每个文件(这里做了缩写)：
 
@@ -221,7 +223,7 @@ payload: embedded, sha256 <the payload.sha256 of receipt.json>
 
 打包时会对每个文件运行机密检查([secrets.md](secrets.md))，命中即失败。哈希规则需要主机自己的 `~/.config/passportsim/secrets-check.toml`；没有该文件时，回执中为 `secrets.hashed_rules: false`。
 
-发布包没有签名，也没有 Homebrew、winget 或 Scoop 软件包；第 2 节和第 8 节的首次启动步骤可以代替它们。
+发布包没有签名，也没有 Homebrew、winget 或 Scoop 软件包；第 2 节、第 8 节和第 9 节的首次启动步骤可以代替它们。
 
 ## 8. Windows
 
@@ -233,7 +235,7 @@ cargo run -q -p xtask -- package --target x86_64-pc-windows-msvc --payload-from 
 
 它写出与第 1 节相同的四项输出，压缩包为 `.zip` 格式。可执行文件静态链接 C 运行时，因此运行它的机器无需安装任何东西；它还声明了长路径支持和 UTF-8 代码页。任一检查未通过时打包失败，两项检查结果都记录在 `receipt.json` 的 `windows` 部分。
 
-**两种主机使用同一份 payload。** 演示固件只存在于 macOS 构建主机上，而 wasm 核心的字节在不同主机上会不同。`--payload-from` 从同一提交的 macOS 发布包中取出这两者，校验演示固件，自行构建其余部分，并且只有在整个 payload 与 macOS 发布包逐个文件一致时才打包；此时两份回执的 `payload.sha256` 相同。不使用该参数时，Windows 发布包使用自己的 wasm 核心，且不含演示固件。没有面向 Windows on Arm 的发布包。
+**两种主机使用同一份 payload。** 演示固件只存在于 macOS 构建主机上，而 wasm 核心的字节在不同主机上会不同。`--payload-from` 从同一提交的 macOS 发布包中取出这两者，校验演示固件，自行构建其余部分，并且只有在整个 payload 与 macOS 发布包逐个文件一致时才打包；此时两份回执的 `payload.sha256` 相同。不使用该参数时，Windows 发布包使用自己的 wasm 核心，且不含演示固件。发布时的 Linux 发布包也以同样方式构建，因此同一次发布的所有发布包都带同一份 payload。没有面向 Windows on Arm 的发布包。
 
 **在 Windows 上首次启动。** `.exe` 没有签名，SmartScreen 会显示“Windows 已保护你的电脑”：点击**更多信息**，再点击**仍要运行**。也可以在 PowerShell 中清除下载标记：
 
@@ -259,7 +261,58 @@ Get-ChildItem -Recurse | Unblock-File
 
 目录角色来自 Windows 的已知文件夹(known folders)，而不是 `%USERPROFILE%` 或 `%LOCALAPPDATA%`。要移动所有目录，请设置 `PASSPORTSIM_HOME=<dir>`。
 
-## 9. 下一步
+## 9. Linux
+
+Linux 发布包面向 `x86_64-unknown-linux-gnu` 和 `aarch64-unknown-linux-gnu` 构建，使用默认特性，与 macOS 和 Windows 发布包相同：只需要 glibc 2.34 或更新版本，不需要 GTK。发布包唯一不能做的是烧录真实设备，因为构建时没有启用 `device` 特性；源码构建可以加上它，以及下文所述的 GTK4 确认对话框。
+
+### 安装
+
+`.deb` 文件、`PKGBUILD` 和压缩包来自[发布页](https://github.com/BlackHole1/passportsim/releases)。所有 Linux 发布包都需要 glibc 2.34 或更新版本：Debian 12 或更新版本、Ubuntu 22.04 或更新版本，或任何使用 glibc 2.34+ 的发行版。`.tar.gz` 压缩包也有同样的最低要求。
+
+**安装脚本**，与 macOS 相同的一行命令。它解压到 `~/.local/lib/passportsim/<version>/`，并链接 `~/.local/bin/passportsim`(无需管理员权限)：
+
+```sh
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh
+```
+
+它不安装 udev 规则：访问设备时，加入 `uucp`(Arch)或 `dialout`(Debian 和 Ubuntu)组，或自行把发布版中的 `70-passportsim.rules` 安装到 `/etc/udev/rules.d/`。
+
+**Debian 和 Ubuntu。** 每个发布版包含 `passportsim_<version>_amd64.deb` 和 `passportsim_<version>_arm64.deb`，列在 `SHA256SUMS.txt` 中。安装对应架构的包(只依赖所有系统都有的 `libc6` 和 `libgcc-s1`)：
+
+```sh
+sudo apt install ./passportsim_<version>_amd64.deb
+```
+
+它写入 `/usr/lib/passportsim/`(发布包目录树)、`/usr/bin/passportsim` 和 `/usr/lib/udev/rules.d/70-passportsim.rules`。没有 APT 仓库：安装下一个发布版的 `.deb` 即可升级。
+
+**Arch Linux。** 每个发布版包含为 `passportsim-bin` 包渲染好的 `PKGBUILD`(只依赖 `glibc` 和 `gcc-libs`)；它会下载发布版压缩包和 `70-passportsim.rules`，并校验两者的 SHA-256。把 `PKGBUILD` 下载到一个空目录中，然后构建并安装：
+
+```sh
+makepkg -si
+```
+
+它安装与 `.deb` 相同的布局，另外还有 `/usr/share/licenses/passportsim-bin/LICENSE`。
+
+**udev 规则**由两个包安装，它用 `uaccess` 标记 Passport 的 USB Serial/JTAG 节点(USB ID `303a:1001`)，使本地登录的用户无需加入 `uucp` 或 `dialout` 即可打开 `/dev/ttyACM<n>`，并设置 `ID_MM_DEVICE_IGNORE=1`，让 ModemManager 不去探测它。安装后，请拔下并重新插上 Passport。
+
+从源码构建时，`cargo build -p pemu-cli --release --features gtk,pemu-host/device` 启用真实设备烧录和 GTK4 确认对话框；先安装 GTK 开发文件和 `pkg-config`(Arch 为 `gtk4`，Debian 和 Ubuntu 为 `libgtk-4-dev`)。对话框在 Wayland 和 X11 上都能工作。没有 `gtk` 特性、没有显示环境或 GTK 初始化失败时，确认会回退到终端的一次性代码；没有控制台的守护进程会以 `E_PLAN_REFUSED` 拒绝烧录。
+
+```sh
+cargo build -p pemu-cli --release --features gtk,pemu-host/device
+```
+
+Linux 发布包中的目录：
+
+| 角色 | Linux |
+|---|---|
+| 配置目录 | `$XDG_CONFIG_HOME/passportsim/`(默认 `~/.config/passportsim/`) |
+| 数据根目录 | `$XDG_DATA_HOME/passportsim/`(默认 `~/.local/share/passportsim/`) |
+| 缓存 | `$XDG_CACHE_HOME/passportsim/`(默认 `~/.cache/passportsim/`) |
+| 运行时和日志 | `~/.passportsim/` |
+
+真机烧录(启用 `device` 特性)只会打开 USB ID 为 `303a:1001`(Espressif USB Serial/JTAG)的 `/dev/ttyACM<n>` 端口；`/dev/ttyUSB*` 会被拒绝。两个包安装的 udev 规则覆盖本地登录的用户，因此只有用 `install.sh` 安装后才需要加入组：Arch 为 `uucp`，Debian 和 Ubuntu 为 `dialout`。
+
+## 10. 下一步
 
 - [commands/index.md](../../commands/index.md)：每条命令及其 MCP 工具、HTTP 路由和场景步骤(自动生成，英文)。
 - [errors.md](../../errors.md)：全部错误码(自动生成，英文)。

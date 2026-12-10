@@ -4,9 +4,9 @@
 
 Open, describe or close an instance's USB Serial/JTAG endpoints for esptool and idf.py.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_endpoint` | none | yes | yes | no |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_endpoint` | none | yes | yes | yes | no |
 
 ## Synopsis
 
@@ -22,7 +22,7 @@ passportsim endpoint [instance] [--auto-download] [--clock <CLOCK>] [--close] [-
 | `clock` | `--clock <CLOCK>` | `"endpoint"` \| `"agent"` | no | Who drives time (endpoint). |
 | `close` | `--close` | `boolean` | no | Close the endpoints. |
 | `instance` | `<instance>` | `string` | no | Instance id. |
-| `pty` | `--pty` | `boolean` | no | Open a pty (macOS, data only). |
+| `pty` | `--pty` | `boolean` | no | Open a pty (macOS and Linux, data only). |
 | `tcp` | `--tcp` | `boolean` | no | Open the TCP endpoint on 127.0.0.1. |
 
 A nested object or array is passed as one JSON document with `--json @<file>` or `--json -`; it has no flag of its own.

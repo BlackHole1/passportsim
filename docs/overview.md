@@ -36,9 +36,9 @@ ports, so runs are deterministic and the same machine runs behind a CLI, a daemo
 
 ## Determinism
 
-The same image and inputs give the same instructions, console and pixels on macOS and on Windows.
-Every CI run on either host compares a fixed scenario, instruction for instruction and pixel for
-pixel, with a committed golden recorded on macOS.
+The same image and inputs give the same instructions, console and pixels on macOS, Linux and
+Windows. Every CI run on each host compares a fixed scenario, instruction for instruction and
+pixel for pixel, with a committed golden recorded on macOS.
 
 ## Fidelity
 
@@ -79,8 +79,8 @@ snapshots, screenshots and the firmware history stay in the browser. It can be s
 - **Audio differs in details.** The codec's microphone gain is not applied, the echo-cancellation
   reference reads silence, and the command line saves sound to WAV files rather than playing it.
 - **No serial port.** Serial tools connect over TCP (`rfc2217://` or `socket://`); a pty is
-  available on macOS only.
+  available on macOS and Linux.
 - **Flashing a real device** needs the command line built from source with feature `device`; the
   web page never flashes a device.
-- **Hosts.** macOS on Apple silicon and Windows 10 or newer on x64. Linux and Intel Macs have no
-  build.
+- **Hosts.** macOS on Apple silicon, Windows 10 or newer on x64, and Linux on x86_64 and aarch64
+  (glibc). Intel Macs have no build.

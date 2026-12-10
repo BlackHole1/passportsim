@@ -61,9 +61,10 @@ PEMU_E2E_CLOUDFLARE_URL=http://127.0.0.1:8787/ PEMU_E2E_CLOUDFLARE_IMAGE=<a merg
 
 | 工作流 | 触发 | 作用 |
 |---|---|---|
-| `pr-check.yml` | pull request、推送到 `main` | 在 macOS 和 Windows 上运行 `cargo xtask ci t0`(按 `--group` 拆成并行的 job)，并在 macOS 上运行页面的类型检查和 Playwright 测试(Chromium、Firefox、WebKit)。runner 没有固件语料库，因此语料库测试报告 SKIPPED-CORPUS。 |
+| `pr-check.yml` | pull request、推送到 `main` | 在 macOS、Windows 和 Linux 上运行 `cargo xtask ci t0`(按 `--group` 拆成并行的 job)，并在 macOS 上运行页面的类型检查和 Playwright 测试(Chromium、Firefox、WebKit)。runner 没有固件语料库，因此语料库测试报告 SKIPPED-CORPUS。 |
 | `deploy-web.yml` | 手动触发，或由 `release.yml` 调用 | 在 macOS 上打包网页包，用 `wrangler deploy` 部署，并检查线上站点。 |
-| `release.yml` | 在 Actions 页签手动触发 | 根据 `v*` 标签算出下一个版本(或使用指定的版本)，按该版本打包 macOS arm64 和 Windows x64，打标签，发布带有自动生成说明、压缩包和 `SHA256SUMS.txt` 的 GitHub Release，然后部署网页包。 |
+| `release.yml` | 在 Actions 页签手动触发 | 根据 `v*` 标签算出下一个版本(或使用指定的版本)，按该版本打包 macOS arm64、Windows x64 和 Linux x86_64/aarch64，打标签，发布带有自动生成说明、压缩包、`passportsim_<version>_amd64.deb`、`passportsim_<version>_arm64.deb`、`70-passportsim.rules`、`PKGBUILD` 和 `SHA256SUMS.txt` 的 GitHub Release，然后部署网页包。 |
+| `linux-packages.yml` | 由 `release.yml` 调用，或在任意分支手动触发 | 在 Debian 12 容器中构建 Linux x86_64/aarch64 压缩包和 `.deb`，在容器内安装每个 `.deb` 验证，并根据它们的校验和生成 `PKGBUILD`。手动触发时不发布任何内容：本次运行的 `linux-packages` artifact 包含全部文件和 `SHA256SUMS.txt`。 |
 
 仓库设置(Settings、Secrets and variables、Actions；secret 也可以放在 `production` 环境中)：
 
@@ -73,6 +74,7 @@ PEMU_E2E_CLOUDFLARE_URL=http://127.0.0.1:8787/ PEMU_E2E_CLOUDFLARE_IMAGE=<a merg
 | `CLOUDFLARE_ACCOUNT_ID` | secret | Worker 所在的账户。 |
 | `CF_CUSTOM_DOMAIN` | variable，可选 | 每次部署时声明的自定义域名。 |
 | `CF_WORKER_NAME` | variable，可选 | 使用 `passportsim` 以外的 Worker 名称。 |
+| `DEB_MAINTAINER` | variable，发布必需 | `Name <email>`：`.deb` 的 `Maintainer` 和 `PKGBUILD` 的 `# Maintainer:` 行；未设置时发布会失败。 |
 | `DEMO_SITE_URL` | variable，可选 | 从哪个已部署的站点下载演示固件(见下文)。 |
 | `DEMO_BUNDLE_SHA256` | variable，可选 | 该站点上 `official.pebundle` 解压后的 SHA-256(站点以 gzip 压缩形式提供它)。 |
 

@@ -4,9 +4,9 @@
 
 Report the bundled ROM pins, any ROM override and every corpus entry.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_doctor` | none | yes | yes | no |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_doctor` | none | yes | yes | yes | no |
 
 ## Synopsis
 

@@ -28,8 +28,9 @@ pub const CORE_CRATES: &[&str] = &[
     "pemu-wasm",
 ];
 
-/// Hash file of the hashed secret rules (`docs/secrets.md`); only its existence is checked here.
-const HASH_FILE: &str = ".config/passportsim/secrets-check.toml";
+/// Name of the hashed secret rules' hash file in the config role (`docs/secrets.md`); only its
+/// existence is checked here.
+const HASH_FILE: &str = "secrets-check.toml";
 
 /// The Windows targets the `w0-*` steps cross-check from a macOS host.
 const W0_TARGETS: &[&str] = &["x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc"];
@@ -87,7 +88,7 @@ fn skipped(ctx: &mut Ctx, name: &str, reason: &str) {
 }
 
 fn hash_file_exists() -> bool {
-    crate::hostdirs::home().is_ok_and(|home| home.join(HASH_FILE).exists())
+    crate::hostdirs::config_file(HASH_FILE).is_ok_and(|path| path.exists())
 }
 
 /// T0: needs no corpus or device data.
@@ -104,7 +105,7 @@ fn t0(ctx: &mut Ctx, groups: &[String]) {
         ctx.test_step(PACKAGE_STEP, cmd, "the release package of this host");
     }
     // T1 and T2, where the macOS browser rows run, are macOS-only, so a Windows T0 runs the
-    // Windows rows. A macOS T0 runs no browser.
+    // Windows rows. A macOS or Linux T0 runs no browser.
     if runs("browsers") && std::env::consts::OS == "windows" {
         playwright(
             ctx,
@@ -144,15 +145,21 @@ fn t0_checks(ctx: &mut Ctx) {
     cargo(ctx, "clippy-planner-device", &clippy_device, "");
     // `pemu-host`'s device code (the flow adapters, the full backup, the boot-check command
     // path) is behind the same feature and compiled nowhere else, so it is linted and tested here
-    // too. Its unit tests open no port; they enumerate through IOKit or SetupAPI, which opens
-    // nothing, and the only process one spawns is this test binary again, on Windows, to count
-    // the handles around an enumeration (`platform::serial`).
+    // too. Its unit tests open no port; they enumerate through IOKit, SetupAPI or sysfs, which
+    // open nothing, and the only process one spawns is this test binary again, on Windows, to
+    // count the handles around an enumeration (`platform::serial`). On Linux the GTK dialog
+    // (`gtk`), which only a device build uses and no package enables, is linted with it.
+    let host_features = if std::env::consts::OS == "linux" {
+        "device,gtk"
+    } else {
+        "device"
+    };
     let clippy_host_device = [
         "clippy",
         "-p",
         "pemu-host",
         "--features",
-        "device",
+        host_features,
         "--all-targets",
         "--",
         "-D",
@@ -637,9 +644,10 @@ fn benchmark_plan(runnable: bool) -> Result<[(&'static str, Vec<&'static str>); 
             .into_iter()
             // On macOS, where Chrome and JSC are gated, every F3 row of the model check is gated,
             // the browser rows from the uncontended F3 records `xtask bench-browser` stored for
-            // this host. Elsewhere only the native rows are: T2 is macOS-only, the Windows Chrome
-            // arm of the browser floors is a `bench-browser` run of its own on that host, and JSC
-            // is not a Windows engine.
+            // this host. Elsewhere only the native rows are: T2's browser and JSC rows are
+            // macOS-only (WebKit and JSC are Apple engines, and a Linux host's Chromium is
+            // measured by its own `bench-browser` run), and the Windows Chrome arm of the browser
+            // floors is a `bench-browser` run of its own on that host.
             .chain(
                 if cfg!(target_os = "macos") {
                     None
@@ -659,9 +667,7 @@ fn benchmark_plan(runnable: bool) -> Result<[(&'static str, Vec<&'static str>); 
 /// proves the gate works; this one proves the coverage, and is SKIPPED rather than failed when the
 /// trace is absent, because regenerating it needs a built QEMU oracle (`xtask oracle consoles`).
 fn oracle_hist_pk(ctx: &mut Ctx) {
-    let trace = match crate::hostdirs::home().and_then(|home| {
-        crate::hostdirs::data_root(&home, None).map(|root| root.join(crate::oracle::PK_TRACE))
-    }) {
+    let trace = match host_data_root().map(|root| root.join(crate::oracle::PK_TRACE)) {
         Ok(trace) if trace.exists() => trace,
         Ok(trace) => {
             skipped(
@@ -701,14 +707,13 @@ fn oracle_hist_pk(ctx: &mut Ctx) {
 /// none is there rather than failed; `t2_m2_bootloader_phase_matches_oracle` runs the
 /// same comparison and prints its own `SKIP` line.
 fn oracle_diffs(ctx: &mut Ctx) {
-    let root =
-        match crate::hostdirs::home().and_then(|home| crate::hostdirs::data_root(&home, None)) {
-            Ok(root) => root,
-            Err(err) => {
-                skipped(ctx, "oracle-diffs", &err);
-                return;
-            }
-        };
+    let root = match host_data_root() {
+        Ok(root) => root,
+        Err(err) => {
+            skipped(ctx, "oracle-diffs", &err);
+            return;
+        }
+    };
     let ids: Vec<&str> = crate::oracle::PHASE_IMAGES
         .iter()
         .copied()

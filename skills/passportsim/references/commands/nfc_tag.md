@@ -4,9 +4,9 @@
 
 Load NDEF records onto the NFC card, enable its counter or lock it, and dump it.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_nfc_tag` | `nfc.tag` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_nfc_tag` | `nfc.tag` | yes | yes | yes | yes |
 
 ## Synopsis
 

@@ -1,0 +1,190 @@
+name: Linux packages
+
+# The Linux packages: x86_64 and aarch64 archives built in a Debian 12 container (they need
+# glibc 2.34 or newer), a .deb for each, installed there as a smoke test, the udev rule, and an
+# Arch PKGBUILD rendered from their SHA-256 sums. release.yml calls it with the release version
+# and the macOS package, whose wasm core and demo the Linux packages take (`--payload-from`), so
+# every package of a release carries one payload; it then publishes the files. Run by hand it
+# packages the chosen branch as the version given, with its own wasm core and the demo fetched
+# here, and publishes nothing: the `linux-packages` artifact of the run holds every file and
+# SHA256SUMS.txt. The repository variable DEB_MAINTAINER (`Name <email>`) is required.
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version to package, X.Y.Z
+        required: true
+        type: string
+      payload-artifact:
+        description: >-
+          An artifact of the calling run holding passportsim-<version>-macos-arm64.tar.gz; the
+          packages then take its wasm core and demo with `--payload-from`
+        required: false
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to package, X.Y.Z (nothing is tagged or published)
+        required: true
+        type: string
+        default: "0.1.0"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  package:
+    name: Package Linux ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x86_64
+            deb_arch: amd64
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+            deb_arch: arm64
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    # Debian 12 (bookworm): a binary needs the glibc symbol versions it links, so building against
+    # glibc 2.36 keeps the floor at or below 2.36 (2.34 today) instead of the runner image's.
+    container: debian:bookworm
+    timeout-minutes: 120
+    # A container job runs `run:` steps with `sh` unless told otherwise; the steps use arrays.
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ inputs.version }}
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+      DEB_ARCH: ${{ matrix.deb_arch }}
+      DEB_MAINTAINER: ${{ vars.DEB_MAINTAINER }}
+      PAYLOAD_ARTIFACT: ${{ inputs.payload-artifact }}
+      # Relative to the workspace and under the ignored `target/`: in a container job
+      # `runner.temp` names the host's path, and an untracked output would dirty the checkout.
+      OUT: target/release-package
+    steps:
+      # Before the checkout, so it is a git checkout (the receipt records a clean commit). The
+      # package has default features only, so no GTK: the dialog is for device builds.
+      - name: Install the build tools and rustup
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends ca-certificates curl git build-essential \
+            jq unzip xz-utils openssl
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs |
+            sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # The workspace belongs to the runner's user, the container runs as root.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: package
+          save-cache: "false"
+
+      # With a payload source the demo comes from that package, as for the Windows package.
+      - id: demo
+        if: inputs.payload-artifact == ''
+        uses: ./.github/actions/fetch-demo
+        with:
+          url: ${{ vars.DEMO_SITE_URL }}
+          sha256: ${{ vars.DEMO_BUNDLE_SHA256 }}
+
+      - uses: actions/download-artifact@v8
+        if: inputs.payload-artifact != ''
+        with:
+          name: ${{ inputs.payload-artifact }}
+          path: target/payload-source
+
+      - name: cargo xtask package
+        env:
+          DEMO_DIR: ${{ steps.demo.outputs.dir }}
+        run: |
+          args=(--target "$TARGET" --out "$GITHUB_WORKSPACE/$OUT" --version "$VERSION")
+          if [ -n "$PAYLOAD_ARTIFACT" ]; then
+            source_dir=target/payload-source
+            tar -xzf "$source_dir/passportsim-$VERSION-macos-arm64.tar.gz" -C "$source_dir"
+            args+=(--payload-from "$GITHUB_WORKSPACE/$source_dir/passportsim-$VERSION-macos-arm64")
+          elif [ -n "$DEMO_DIR" ]; then
+            args+=(--demo "$DEMO_DIR")
+          fi
+          cargo xtask package "${args[@]}"
+
+      - name: Check the package is the clean commit at the version
+        run: |
+          package="$OUT/passportsim-$VERSION-linux-$ARCH"
+          jq -e --arg v "$VERSION" '.version == $v and .dirty == false and .payload.embedded == true' \
+            "$package/receipt.json" > /dev/null || {
+            echo "::error::the receipt records another version, a dirty checkout or a binary without its payload"
+            exit 1
+          }
+          reported=$("$package/passportsim" --version)
+          echo "$reported"
+          [[ "$reported" == *" $VERSION"* ]] || { echo "::error::the binary reports another version"; exit 1; }
+
+      - name: Build the .deb and install it here
+        run: |
+          packaging/debian/build-deb.sh "$OUT/passportsim-$VERSION-linux-$ARCH" "$VERSION" "$DEB_ARCH" "$OUT"
+          apt-get install --yes "./$OUT/passportsim_${VERSION}_${DEB_ARCH}.deb"
+          reported=$(/usr/bin/passportsim --version)
+          echo "$reported"
+          [[ "$reported" == *" $VERSION"* ]] || { echo "::error::the installed .deb reports another version"; exit 1; }
+
+      # The web bundle comes from the macOS job of a release only: one name per file there.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package-linux-${{ matrix.arch }}
+          path: |
+            target/release-package/passportsim-*-linux-${{ matrix.arch }}.tar.gz
+            target/release-package/passportsim_*_${{ matrix.deb_arch }}.deb
+          if-no-files-found: error
+
+  assemble:
+    name: Checksums and PKGBUILD
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ inputs.version }}
+      DEB_MAINTAINER: ${{ vars.DEB_MAINTAINER }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: package-linux-*
+          path: dist
+          merge-multiple: true
+
+      - name: Sum the files and render the PKGBUILD
+        run: |
+          cp packaging/linux/70-passportsim.rules dist/
+          cd dist
+          sha256sum -- *.tar.gz *.deb 70-passportsim.rules > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ../packaging/arch/render-pkgbuild.sh "$VERSION" SHA256SUMS.txt > PKGBUILD
+
+      # Not named `package-*`, so a release's merged download does not take these twice.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-packages
+          path: dist/
+          if-no-files-found: error

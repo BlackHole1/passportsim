@@ -4,9 +4,9 @@
 
 Read the pruned LVGL tree, or only the lines that changed since a revision.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_ui` | `ui.snapshot` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_ui` | `ui.snapshot` | yes | yes | yes | yes |
 
 ## Synopsis
 

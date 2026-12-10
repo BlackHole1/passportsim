@@ -4,9 +4,9 @@
 
 Connect the scripted BLE central to an advertiser, or end its connection.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_ble_connect` | `ble.connect` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_ble_connect` | `ble.connect` | yes | yes | yes | yes |
 
 ## Synopsis
 

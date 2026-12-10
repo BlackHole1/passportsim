@@ -28,8 +28,9 @@ runs:
         key: ${{ inputs.cache-key }}
         save-if: ${{ inputs.save-cache }}
 
-    # Both hosts must run the same Bun: `xtask package --payload-from` needs the Windows web bundle
-    # byte-identical to the macOS one, and bundler output changes between Bun releases.
+    # Every host must run the same Bun: `xtask package --payload-from` needs one web bundle, and
+    # the bundle parity job compares them byte for byte; bundler output changes between Bun
+    # releases.
     - uses: oven-sh/setup-bun@v2
       with:
         bun-version-file: .bun-version

@@ -80,6 +80,17 @@ pub fn check(ws: &WorkspaceInput) -> Result<Report, String> {
                 );
                 push(Rule::SerialDevice, manifest_file.clone(), dep.line, detail);
             }
+            if let Some(&(_, _, feature, table)) = policy::TARGET_ONLY_DEPS
+                .iter()
+                .find(|(krate, package, _, _)| *krate == name && *package == pkg)
+                && !target_only_dep_allowed(m, dep, feature, table)
+            {
+                let detail = format!(
+                    "`{pkg}` in `{name}` outside an optional dependency of the \
+                     `[{table}]` table enabled only by feature `{feature}`"
+                );
+                push(Rule::ThirdParty, manifest_file.clone(), dep.line, detail);
+            }
             if policy::WINDOWS_BINDINGS.contains(&pkg) {
                 for feature in device_windows_features(&dep.features) {
                     let detail = format!(
@@ -232,6 +243,26 @@ fn serial_dep_allowed(m: &Manifest, dep: &Dep) -> bool {
         && m.features
             .iter()
             .all(|(feature, items)| feature == DEVICE_FEATURE || !enables(items))
+}
+
+/// Whether `dep` may stay: an optional normal dependency of the `[target.'<table>'.dependencies]`
+/// table, enabled by feature `feature` and by no other feature (`policy::TARGET_ONLY_DEPS`).
+fn target_only_dep_allowed(m: &Manifest, dep: &Dep, feature: &str, table: &str) -> bool {
+    let enables = |items: &Vec<String>| {
+        items.iter().any(|i| {
+            i == &dep.key
+                || i == &format!("dep:{}", dep.key)
+                || i.starts_with(&format!("{}/", dep.key))
+                || i.starts_with(&format!("{}?/", dep.key))
+        })
+    };
+    dep.optional
+        && dep.kind == DepKind::Normal
+        && dep.table.as_deref() == Some(table)
+        && m.features.get(feature).is_some_and(enables)
+        && m.features
+            .iter()
+            .all(|(name, items)| name == feature || !enables(items))
 }
 
 /// The entries of `features` that are serial-device features of a Windows binding

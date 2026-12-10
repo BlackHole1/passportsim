@@ -16,7 +16,7 @@
 
 例とフィクスチャには、プレースホルダーの MAC プレフィックス `02:00:00` を使います。デバイスのシリアル番号やデーモンのトークンもコピーしません。デバイスの値について話すときは、値ではなく種類と場所(`file:0x1c` の `calib_word`)を示してください。
 
-デバイス由来のファイルはデータルート(macOS では `~/Library/Application Support/passportsim/`、Windows では `%LOCALAPPDATA%\passportsim\data\`)の下に置き、デバイス固有の部分は所有者のみがアクセスできるディレクトリに置きます。
+デバイス由来のファイルはデータルート(macOS では `~/Library/Application Support/passportsim/`、Windows では `%LOCALAPPDATA%\passportsim\data\`、Linux では `$XDG_DATA_HOME/passportsim/`)の下に置き、デバイス固有の部分は所有者のみがアクセスできるディレクトリに置きます。
 
 ## 2. 秘密情報とみなすもの
 
@@ -99,7 +99,7 @@
 
 ### 5.3 ハッシュルール
 
-ハッシュルールは、パターンでは捕まえられない形(区切りなしの 16 進数、バイト配列、反転したバイト列、キャリブレーションワード、cardid のチャンク)のデバイスの値を検出します。`xtask secrets-check --init` はシークレットセットのすべてのメンバーをランダムなソルトでハッシュし、`~/.config/passportsim/secrets-check.toml`(Windows では `%APPDATA%\passportsim\secrets-check.toml`)に所有者のみの権限で書き込みます(macOS では 0700 のディレクトリ内に 0600、Windows では保護された DACL。読み込むたびに再確認します)。このファイルは：
+ハッシュルールは、パターンでは捕まえられない形(区切りなしの 16 進数、バイト配列、反転したバイト列、キャリブレーションワード、cardid のチャンク)のデバイスの値を検出します。`xtask secrets-check --init` はシークレットセットのすべてのメンバーをランダムなソルトでハッシュし、`~/.config/passportsim/secrets-check.toml`(Windows では `%APPDATA%\passportsim\secrets-check.toml`、Linux では `$XDG_CONFIG_HOME/passportsim/secrets-check.toml`)に所有者のみの権限で書き込みます(macOS と Linux では 0700 のディレクトリ内に 0600、Windows では保護された DACL。読み込むたびに再確認します)。このファイルは：
 
 - リポジトリに入らず、デバイスのデータを持つホストから外に出ません。
 - ソルト付きの SHA-256 ハッシュとランダムなカナリアだけを保持します。
@@ -119,7 +119,7 @@
 | デバイスディレクトリのないホストでの T0 | あり | なし。レシートに "pattern rules only" と記載 |
 | T1 | あり | あり |
 
-ガードはファイルの場所を既知のフォルダー(Windows)または `HOME`(macOS)からだけ決め、`PASSPORTSIM_HOME`、`PASSPORTSIM_CONFIG_DIR`、`PASSPORTSIM_DATA_ROOT` が設定されている間は、`--root` を指定しない限り実行を拒否します。上書きによってデバイスディレクトリが隠れないようにするためです。
+ガードはファイルの場所を既知のフォルダー(Windows)または `HOME`(macOS と Linux)からだけ決め、`PASSPORTSIM_HOME`、`PASSPORTSIM_CONFIG_DIR`、`PASSPORTSIM_DATA_ROOT` が設定されている間は、`--root` を指定しない限り実行を拒否します。上書きによってデバイスディレクトリが隠れないようにするためです。
 
 安全側に失敗する動作：
 
@@ -195,7 +195,7 @@ cargo xtask secrets-check --self-test                     check the hash file (m
 
 - **pre-commit** は作業ツリーではなく、ステージされた blob をスキャンします。修正後はファイルを再度ステージしてください。
 - **pre-push** は `remote..local` のすべての blob をスキャンします。リモートの先端が新しいか不明な場合は、プッシュするツリーと、どのリモート追跡参照にも含まれないコミットの blob をスキャンするため、新しいブランチを通じて履歴が漏れることはありません。手動の `--hook pre-push` は `@{upstream}..HEAD`、または `HEAD` のツリーをスキャンします。
-- **インストール。** フックは `git rev-parse --git-path hooks` に置かれるため、ワークツリー間で共有されます。xtask の印がない既存のフックは、`--force` を指定しない限り残します。スクリプトは `sh` のスクリプトで、どちらのホストでも Git に付属するシェルで実行されます。
+- **インストール。** フックは `git rev-parse --git-path hooks` に置かれるため、ワークツリー間で共有されます。xtask の印がない既存のフックは、`--force` を指定しない限り残します。スクリプトは `sh` のスクリプトで、どのホストでも Git に付属するシェルで実行されます。
 - **`--init` の入力。** デバイスディレクトリは、ローカル設定の `[paths] data_root`、なければ既定のデータルートです。バックアップは、バックアップディレクトリ直下の `.bin` ファイルです。
 - **`xtask` のテスト**はデバイスとフックのモードを拒否し、空の `HOME` でスキャンするため、どのテストもデバイスのデータや本物のハッシュファイルを読めません。
 
@@ -203,7 +203,7 @@ cargo xtask secrets-check --self-test                     check the hash file (m
 
 **デバイスを開けるもの。**
 
-- エミュレーター、デーモン、そのエンドポイント、CI、テスト、エージェントは、`/dev/cu.*`、`/dev/tty.*`、`COM` ポートを開かず、`esptool`、`espefuse`、`idf.py flash`、`idf.py monitor` を実行しません。
+- エミュレーター、デーモン、そのエンドポイント、CI、テスト、エージェントは、`/dev/cu.*`、`/dev/tty.*`、`/dev/ttyACM*`、`COM` ポートを開かず、`esptool`、`espefuse`、`idf.py flash`、`idf.py monitor` を実行しません。
 - ポートを開くのは、フィーチャー `device` 付きの `pemu-planner` だけで、それも人による確認の後に限られます(`docs/ARCHITECTURE.md` の「Flashing a real device」)。検出はポートを開かずに VID/PID で列挙します。esptool の既定のリセットはアプリをダウンロードモードにしてしまうからです。実機への書き込みはネイティブ CLI 専用で、ブラウザからは行いません。
 
 実機での**開発用キャプチャ**(ゴールデン、プローブの実行、キャリブレーション)：

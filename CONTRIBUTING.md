@@ -17,8 +17,8 @@ emulator and the board each did. Never attach real device data (see [Secrets](#s
 
 You need [Rust](https://rustup.rs) (the toolchain in `rust-toolchain.toml` installs itself),
 [Bun](https://bun.sh) 1.4.1 or newer (CI runs the version in `.bun-version`) and
-[just](https://github.com/casey/just). Development hosts are macOS on Apple silicon and Windows 10
-or newer on x64.
+[just](https://github.com/casey/just). Development hosts are macOS on Apple silicon, Windows 10 or
+newer on x64, and Linux on x86_64 or aarch64 (glibc).
 
 ```sh
 just setup                        # wasm target and the web page's packages
@@ -42,13 +42,13 @@ just ci                 # the T0 tier: lints, all tests and the repository check
 ```
 
 `just ci` runs `cargo xtask ci t0`, which needs no firmware corpus or device data and runs the
-same way on macOS and Windows, testing the machine it runs on. `cargo xtask ci t1` and `t2` add
-the corpus, goldens, browser runs, oracle diffs and benchmarks; they run on macOS. GitHub Actions
-covers both hosts: `pr-check.yml` checks every pull request on macOS and Windows, `release.yml`
-publishes a release, and `deploy-web.yml` deploys the web page. To release, run the Release
-workflow from the Actions tab, optionally with a version or a bump (patch by default): it tags the
-commit, builds both packages, publishes the GitHub Release with generated notes and deploys the web
-page.
+same way on macOS, Windows and Linux, testing the machine it runs on. `cargo xtask ci t1` and `t2`
+add the corpus, goldens, browser runs, oracle diffs and benchmarks; they run on macOS. GitHub
+Actions covers all three hosts: `pr-check.yml` checks every pull request on macOS, Windows and
+Linux, `release.yml` publishes a release, and `deploy-web.yml` deploys the web page. To release,
+run the Release workflow from the Actions tab, optionally with a version or a bump (patch by
+default): it tags the commit, builds the packages, publishes the GitHub Release with generated
+notes and deploys the web page.
 
 Checklist:
 

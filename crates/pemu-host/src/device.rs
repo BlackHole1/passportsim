@@ -1541,11 +1541,12 @@ mod tests {
     }
 
     /// Every `COM<n>` is a flashing port, `COM10` and above included: they are not reserved names,
-    /// but their open form `\\.\COM<n>` is a device-namespace path.
+    /// but their open form `\\.\COM<n>` is a device-namespace path. The macOS and Linux rules are
+    /// asserted here too, on every host.
     #[cfg(feature = "device")]
     #[test]
     fn every_com_port_is_a_device_by_its_open_form() {
-        use pemu_planner::exec::{CalloutPaths, ComPorts};
+        use pemu_planner::exec::{AcmPaths, CalloutPaths, ComPorts};
 
         let windows = HostDevicePaths::new(&ComPorts);
         for port in ["COM3", "com3", "COM12", "COM256"] {
@@ -1572,6 +1573,24 @@ mod tests {
         assert!(!macos.is_flash_port(concat!("/dev/", "tty.usbmodem1101")));
         assert!(!macos.is_flash_port("COM3"));
         assert!(!macos.case_insensitive());
+
+        // The Passport's Linux node is accepted because `refuse_device` calls it a serial name; a
+        // USB-UART bridge, a leading zero and a by-id alias are not ports.
+        let linux = HostDevicePaths::new(&AcmPaths);
+        for port in [concat!("/dev/", "ttyACM0"), concat!("/dev/", "ttyACM12")] {
+            assert!(linux.is_flash_port(port), "{port}");
+            assert_eq!(linux.open_path(port), port);
+        }
+        for not_a_port in [
+            concat!("/dev/", "ttyUSB0"),
+            concat!("/dev/", "ttyACM01"),
+            concat!("/dev/", "ttyACM"),
+            concat!("/dev/", "serial/by-id/usb-Espressif_303a_1001"),
+            "COM3",
+        ] {
+            assert!(!linux.is_flash_port(not_a_port), "{not_a_port}");
+        }
+        assert!(!linux.case_insensitive());
     }
 
     #[test]

@@ -1,14 +1,15 @@
 //! The USB Serial/JTAG host endpoints: the protocol pieces ([`rfc2217`], [`detect`], [`slip`]),
-//! the live runner every endpoint shares ([`live`]), the transports ([`tcp`], and `pty` on macOS),
-//! and [`HostEndpoints`], the `EndpointHost` the daemon and CLI install with [`install`].
+//! the live runner every endpoint shares ([`live`]), the transports ([`tcp`], and `pty` on macOS
+//! and Linux), and [`HostEndpoints`], the `EndpointHost` the daemon and CLI install with
+//! [`install`].
 
 pub mod detect;
 // The external HCI transport: a loopback listener carrying an H4 stream instead of a console.
 pub mod hci;
 pub mod live;
-// A pty is macOS-only: on Windows the endpoint is reached over TCP, and `rfc2217://` covers tools
-// that want a port.
-#[cfg(target_os = "macos")]
+// A pty is POSIX-only: Windows reaches the endpoint over TCP, and `rfc2217://` covers tools that
+// want a port.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod pty;
 pub mod rfc2217;
 pub mod slip;
@@ -48,7 +49,7 @@ impl Driver {
 
 struct Open {
     tcp: Option<TcpEndpoint>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     pty: Option<pty::PtyEndpoint>,
     auto_download: bool,
     driver: Driver,
@@ -58,7 +59,7 @@ impl Open {
     fn info(&self) -> EndpointInfo {
         let link = self.driver.link();
         let status = self.tcp.as_ref().map(TcpEndpoint::status);
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         let (pty_path, pty_limitation) = match &self.pty {
             Some(p) => (
                 Some(p.path().display().to_string()),
@@ -66,7 +67,7 @@ impl Open {
             ),
             None => (None, None),
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let (pty_path, pty_limitation) = (None, None);
         EndpointInfo {
             tcp_port: self.tcp.as_ref().map(TcpEndpoint::port),
@@ -92,7 +93,7 @@ impl Open {
     fn close(self) -> Closed {
         let Open {
             tcp,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             pty,
             driver,
             ..
@@ -100,7 +101,7 @@ impl Open {
         if let Some(t) = tcp {
             t.close();
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         if let Some(p) = pty {
             p.close();
         }
@@ -149,7 +150,7 @@ impl HostEndpoints {
             } else {
                 None
             };
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         let pty = if args.pty {
             match pty::PtyEndpoint::open(Arc::clone(link)) {
                 Ok(p) => Some(p),
@@ -164,15 +165,15 @@ impl HostEndpoints {
         } else {
             None
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let pty = ();
         Ok((tcp, pty))
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 type OptPty = Option<pty::PtyEndpoint>;
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 type OptPty = ();
 
 impl EndpointHost for HostEndpoints {
@@ -221,7 +222,7 @@ impl EndpointHost for HostEndpoints {
             Err(error) => {
                 let closed = Open {
                     tcp: None,
-                    #[cfg(target_os = "macos")]
+                    #[cfg(any(target_os = "macos", target_os = "linux"))]
                     pty: None,
                     auto_download: false,
                     driver,
@@ -233,11 +234,11 @@ impl EndpointHost for HostEndpoints {
                 }));
             }
         };
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let () = pty;
         let open = Open {
             tcp,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             pty,
             auto_download: args.auto_download,
             driver,

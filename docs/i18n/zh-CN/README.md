@@ -13,7 +13,7 @@
 **在线试用：[passportsim.bugs.cc](https://passportsim.bugs.cc)**，无需安装。
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../../LICENSE)
-![Hosts](https://img.shields.io/badge/hosts-macOS%20%7C%20Windows-lightgrey.svg)
+![Hosts](https://img.shields.io/badge/hosts-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 ![Web](https://img.shields.io/badge/web-WebAssembly-654ff0.svg)
 ![MCP](https://img.shields.io/badge/agents-MCP-black.svg)
 
@@ -37,8 +37,10 @@
 从最新发布版安装命令行：
 
 ```sh
-curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple 芯片)
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple 芯片)、Linux
 ```
+
+在 Debian、Ubuntu 和 Arch Linux 上，每个发布版还附带 `.deb` 和 `PKGBUILD`，见[快速上手第 9 节](quickstart.md#9-linux)。
 
 ```powershell
 irm https://passportsim.bugs.cc/install.ps1 | iex           # Windows x64(PowerShell)
@@ -115,15 +117,15 @@ Windows 上的可执行文件是 `passportsim.exe`。各系统首次启动的说
 |---|---|
 | macOS(Apple 芯片) | 支持 |
 | Windows 10 及以上，x64 | 支持 |
+| Linux x86_64 和 aarch64(glibc) | 支持 |
 | 浏览器 | Chrome、Edge、Firefox 和 Safari |
-| Linux | 暂不支持 |
 
 ## 了解更多
 
 | | |
 |---|---|
 | [工作原理](overview.md) | 模拟了哪些硬件、整体架构、确定性与保真度 |
-| [快速入门](quickstart.md) | 发布包、首次启动、守护进程、网页包、Windows |
+| [快速入门](quickstart.md) | 发布包、首次启动、守护进程、网页包、Windows 和 Linux |
 | [命令参考](../../commands/) | 每条命令的参数和错误码 |
 | [部署到 Cloudflare](deploy-cloudflare.md) | 把网页界面发布为静态站点 |
 | [架构设计](ARCHITECTURE.md) | 完整的设计文档 |

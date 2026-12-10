@@ -228,6 +228,9 @@ mod imp {
 mod imp {
     use super::CoreTime;
 
+    // shortcut: Linux reports no per-core-class CPU time of a process, so every run is
+    // `Cluster::Unobserved` and gated on its absolute host time; add a `/proc/<pid>/schedstat`
+    // or `perf stat -e cpu-clock` reader when big.LITTLE placements must be classified.
     pub(super) fn core_time(_pid: u32) -> Option<CoreTime> {
         None
     }

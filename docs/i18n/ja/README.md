@@ -13,7 +13,7 @@
 **オンラインで試す：[passportsim.bugs.cc](https://passportsim.bugs.cc)**(インストール不要)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../../LICENSE)
-![Hosts](https://img.shields.io/badge/hosts-macOS%20%7C%20Windows-lightgrey.svg)
+![Hosts](https://img.shields.io/badge/hosts-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)
 ![Web](https://img.shields.io/badge/web-WebAssembly-654ff0.svg)
 ![MCP](https://img.shields.io/badge/agents-MCP-black.svg)
 
@@ -37,8 +37,10 @@
 最新リリースから CLI をインストールするには：
 
 ```sh
-curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple シリコン)
+curl -fsSL https://passportsim.bugs.cc/install.sh | sh      # macOS(Apple シリコン)、Linux
 ```
+
+Debian、Ubuntu、Arch Linux 向けに、各リリースには `.deb` と `PKGBUILD` も付いています。[クイックスタート 9 節](quickstart.md#9-linux)を参照してください。
 
 ```powershell
 irm https://passportsim.bugs.cc/install.ps1 | iex           # Windows x64(PowerShell)
@@ -115,15 +117,15 @@ Windows では実行ファイル名が `passportsim.exe` です。各 OS での�
 |---|---|
 | macOS(Apple シリコン) | 対応 |
 | Windows 10 以降、x64 | 対応 |
+| Linux x86_64 および aarch64(glibc) | 対応 |
 | ブラウザ | Chrome、Edge、Firefox、Safari |
-| Linux | 非対応 |
 
 ## 詳しく知る
 
 | | |
 |---|---|
 | [仕組み](overview.md) | エミュレートの対象、アーキテクチャ、決定性と忠実度 |
-| [クイックスタート](quickstart.md) | パッケージ、初回起動、デーモン、Web バンドル、Windows |
+| [クイックスタート](quickstart.md) | パッケージ、初回起動、デーモン、Web バンドル、Windows と Linux |
 | [コマンド](../../commands/) | 各コマンドの引数とエラー |
 | [Cloudflare へのデプロイ](deploy-cloudflare.md) | Web UI を静的サイトとして公開 |
 | [アーキテクチャ](ARCHITECTURE.md) | 設計の全体 |

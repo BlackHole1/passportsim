@@ -17,8 +17,8 @@ use crate::rules::{
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub enum HostOs {
-    /// A Python environment keeps its interpreter in `bin/python`.
-    MacOs,
+    /// macOS and Linux: a Python environment keeps its interpreter in `bin/python`.
+    Unix,
     /// `Scripts\python.exe`.
     Windows,
 }
@@ -103,7 +103,7 @@ pub enum ResolveError {
 
 fn join(dir: &str, parts: &[&str], os: HostOs) -> String {
     let sep = match os {
-        HostOs::MacOs => '/',
+        HostOs::Unix => '/',
         HostOs::Windows => '\\',
     };
     let mut path = dir.trim_end_matches(['/', '\\']).to_owned();
@@ -116,7 +116,7 @@ fn join(dir: &str, parts: &[&str], os: HostOs) -> String {
 
 fn python_of(env: &str, os: HostOs) -> String {
     match os {
-        HostOs::MacOs => join(env, &["bin", "python"], os),
+        HostOs::Unix => join(env, &["bin", "python"], os),
         HostOs::Windows => join(env, &["Scripts", "python.exe"], os),
     }
 }

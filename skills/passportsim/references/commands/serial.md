@@ -4,9 +4,9 @@
 
 Read new console output from a cursor, or write bytes.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_serial` | `serial.write` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_serial` | `serial.write` | yes | yes | yes | yes |
 
 ## Synopsis
 

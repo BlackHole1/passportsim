@@ -55,7 +55,7 @@ check: ## Formatting, lints and type checks.
 	cargo fmt --all --check
 	cargo clippy --workspace --all-targets -- -D warnings
 
-ci: ## The CI tier T0 on this machine.
+ci: ## The CI tier T0 on this machine (on Linux it needs libgtk-4-dev for the GTK dialog lint).
 	cargo xtask ci t0
 
 package: ## The release package for this host, under target/package/.

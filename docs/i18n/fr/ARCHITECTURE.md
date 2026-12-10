@@ -36,7 +36,7 @@ corrigé.
 Hors objectifs : un timing de pipeline exact au cycle au-delà du profil calibré `device` ;
 l'émulation des registres RF, PHY ou MAC des radios, ou l'exécution des bibliothèques radio
 fermées ; apparaître comme un périphérique série de l'hôte (les outils série se connectent en
-TCP) ; les hôtes Linux et Mac Intel ; un stub GDB distant.
+TCP) ; les hôtes Mac Intel ; un stub GDB distant.
 
 ## Organisation du dépôt
 
@@ -265,7 +265,7 @@ appels.
   l'identité.
 - **Une identité égale donne une sortie identique au bit près :** octets de console, traces MMIO et
   d'interruptions canoniques, images, PCM et `state_hash`.
-- **Les résultats ne dépendent pas** de l'hôte (macOS, Windows, Node, Chrome, Edge, Firefox,
+- **Les résultats ne dépendent pas** de l'hôte (macOS, Linux, Windows, Node, Chrome, Edge, Firefox,
   Safari), du profil de build, de la taille de bloc, de la taille de tranche, de l'avance rapide, de
   la trace, du rythme, des points de pause ni des points d'instantané.
 - **Interdits dans les chemins d'état :** horloges de l'hôte, aléa de l'hôte, itération de tables
@@ -339,13 +339,16 @@ s'exécute comme du vrai code invité.
 - **Points d'accès USB Serial/JTAG.** Un point d'accès TCP reconnaît RFC 2217, le SLIP brut
   d'esptool ou une console simple d'après les premiers octets. Flashez avec
   `rfc2217://127.0.0.1:<port>` (esptool ne sait pas piloter la séquence de réinitialisation via
-  `socket://`) ; surveillez avec l'un ou l'autre. Un point d'accès pty n'existe que sous macOS.
+  `socket://`) ; surveillez avec l'un ou l'autre. Un point d'accès pty existe sous macOS et sous
+  Linux.
 - **Les dossiers de l'hôte** (configuration, racine des données, cache, exécution, journaux,
   artefacts) ne sont résolus que par `pemu_host::paths::HostPaths` : `~/.config/passportsim` et
   `~/Library/Application Support/passportsim` sous macOS, les dossiers connus (jamais les variables
-  d'environnement) sous Windows. `PASSPORTSIM_HOME`, `PASSPORTSIM_CONFIG_DIR` et
-  `PASSPORTSIM_DATA_ROOT` les remplacent ; le contrôle des secrets ignore ces remplacements. Les
-  fichiers privés sont réservés au propriétaire dès leur création.
+  d'environnement) sous Windows, et `$XDG_CONFIG_HOME`, `$XDG_DATA_HOME` et `$XDG_CACHE_HOME` sous
+  Linux, le dossier d'exécution et les journaux étant dans `~/.passportsim`. `PASSPORTSIM_HOME`,
+  `PASSPORTSIM_CONFIG_DIR` et `PASSPORTSIM_DATA_ROOT` les remplacent ; le contrôle des secrets
+  ignore ces remplacements. Les fichiers privés sont réservés au propriétaire
+  dès leur création.
 - **Les outils externes** (esptool, la chaîne d'outils IDF) sont résolus à partir d'options
   explicites et de l'environnement IDF, jamais via `PATH`, et ne sont jamais lancés par des scripts
   intermédiaires `.bat`, `.cmd` ou `.ps1`.
@@ -353,14 +356,14 @@ s'exécute comme du vrai code invité.
 ### Flasher un appareil réel
 
 Le flashage d'un appareil réel passe uniquement par la ligne de commande native, dans un build
-avec la fonctionnalité `device`, sous macOS ou Windows. Les étapes suivent un ordre fixe pour que
-rien ne touche l'appareil avant que le plan ne soit validé : découverte (énumération par VID/PID
-sans ouvrir de port), plan (pur, hors ligne), répétition (la même invocation d'esptool contre un
-émulateur doté de la vraie table des partitions), confirmation, identification, protection de la
-zone `cardid`, sauvegarde de chaque secteur à écrire, écriture, vérification et contrôle du
-démarrage. Le planificateur n'écrit jamais `nvs`, `phy_init` ni `cardid`, n'efface jamais la puce
-entière et n'écrit jamais d'eFuses ; un changement de l'empreinte de `cardid` arrête tout avec
-`E_CARDID_CHANGED`.
+avec la fonctionnalité `device`, sous macOS, Windows ou Linux. Les étapes suivent un ordre fixe
+pour que rien ne touche l'appareil avant que le plan ne soit validé : découverte (énumération par
+VID/PID sans ouvrir de port), plan (pur, hors ligne), répétition (la même invocation d'esptool
+contre un émulateur doté de la vraie table des partitions), confirmation, identification,
+protection de la zone `cardid`, sauvegarde de chaque secteur à écrire, écriture, vérification et
+contrôle du démarrage. Le planificateur n'écrit jamais `nvs`, `phy_init` ni `cardid`, n'efface
+jamais la puce entière et n'écrit jamais d'eFuses ; un changement de l'empreinte de `cardid` arrête
+tout avec `E_CARDID_CHANGED`.
 
 ## Page web
 
@@ -403,13 +406,15 @@ Main thread (React)          Emulator Worker (wasm core)           AudioWorklet
 ## Paquets
 
 `cargo xtask package --target <triple>` construit un exécutable autonome par hôte :
-`passportsim-<version>-macos-arm64.tar.gz` et `passportsim-<version>-windows-x64.zip`. L'exécutable
-intègre la page web, le cœur wasm du même commit, les schémas, la compétence, les ROM fournies et
-la démo précompilée ; le payload intégré est identique à l'octet près d'un hôte à l'autre et son
-empreinte figure dans le reçu du paquet. Les builds Windows lient le CRT de façon statique et
-intègrent un manifeste qui déclare la prise en charge des chemins longs et la page de code UTF-8 ;
-le contrôle du paquet échoue si l'exécutable importe le runtime Visual C++. La même commande écrit
-un bundle web statique et son projet Cloudflare Workers (`docs/deploy-cloudflare.md`).
+`passportsim-<version>-macos-arm64.tar.gz`, `passportsim-<version>-windows-x64.zip` et une archive
+Linux par cible (`x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, avec les fonctionnalités
+par défaut). L'exécutable intègre la page web, le cœur wasm du même commit, les schémas, la compétence,
+les ROM fournies et la démo précompilée ; le payload intégré est identique à l'octet près d'un hôte
+à l'autre et son empreinte figure dans le reçu du paquet. Les builds Windows lient le CRT de façon
+statique et intègrent un manifeste qui déclare la prise en charge des chemins longs et la page de
+code UTF-8 ; le contrôle du paquet échoue si l'exécutable importe le runtime Visual C++. La même
+commande écrit un bundle web statique et son projet Cloudflare Workers
+(`docs/deploy-cloudflare.md`).
 
 ## Sécurité
 

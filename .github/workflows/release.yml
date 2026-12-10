@@ -1,11 +1,14 @@
 name: Release
 
 # Run by hand from the Actions tab on the default branch. It computes the next version from the
-# `v*` tags (or takes the one given), packages macOS arm64 and Windows x64 as that version,
-# tags the commit, publishes a GitHub Release with generated notes, the archives and their
-# SHA-256 sums, then deploys the released web bundle. Nothing is committed: the version is applied
-# inside each runner by `cargo xtask package --version`. The Windows package takes the wasm core
-# and the demo from the macOS package (`--payload-from`), so both carry one payload.
+# `v*` tags (or takes the one given), packages macOS arm64, Windows x64 and Linux x86_64/aarch64
+# as that version, tags the commit, publishes a GitHub Release with generated notes, the archives,
+# the Linux .deb files, the udev rule, an Arch PKGBUILD and their SHA-256 sums, then deploys the
+# released web bundle. Nothing is committed: the version is applied inside each runner by
+# `cargo xtask package --version`. The Windows and Linux packages take the wasm core and the demo
+# from the macOS package (`--payload-from`), so all of them carry one payload; the Linux packages
+# are built by linux-packages.yml in a Debian 12 container, so they need glibc 2.34 or newer.
+# The repository variable DEB_MAINTAINER (`Name <email>`) names the .deb and PKGBUILD maintainer.
 
 on:
   workflow_dispatch:
@@ -40,12 +43,17 @@ jobs:
     outputs:
       version: ${{ steps.compute.outputs.version }}
     steps:
-      - name: Refuse anything but the default branch
+      - name: Refuse anything but the default branch, or a release without a package maintainer
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          DEB_MAINTAINER: ${{ vars.DEB_MAINTAINER }}
         run: |
           if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
             echo "::error::a release is run from $DEFAULT_BRANCH, not $GITHUB_REF"
+            exit 1
+          fi
+          if [ -z "$DEB_MAINTAINER" ]; then
+            echo "::error::set the repository variable DEB_MAINTAINER (Name <email>) for the .deb and the PKGBUILD"
             exit 1
           fi
 
@@ -170,9 +178,17 @@ jobs:
           path: ${{ runner.temp }}/package/passportsim-*-windows-x64.zip
           if-no-files-found: error
 
+  linux:
+    name: Package Linux
+    needs: [version, macos]
+    uses: ./.github/workflows/linux-packages.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      payload-artifact: package-macos
+
   release:
     name: Tag and publish the GitHub Release
-    needs: [version, macos, windows]
+    needs: [version, macos, windows, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -189,6 +205,12 @@ jobs:
           pattern: package-*
           path: dist
           merge-multiple: true
+
+      # The udev rule and the PKGBUILD linux-packages.yml rendered from the same archives.
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-packages
+          path: linux
 
       - name: Tag the built commit
         run: |
@@ -210,11 +232,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cp linux/70-passportsim.rules linux/PKGBUILD dist/
           cd dist
-          sha256sum -- *.tar.gz *.zip > SHA256SUMS.txt
+          sha256sum -- *.tar.gz *.zip *.deb 70-passportsim.rules > SHA256SUMS.txt
           cat SHA256SUMS.txt
           gh release create "v$VERSION" --verify-tag --title "PassportSim $VERSION" \
-            --generate-notes --latest -- *.tar.gz *.zip SHA256SUMS.txt
+            --generate-notes --latest -- *.tar.gz *.zip *.deb 70-passportsim.rules PKGBUILD \
+            SHA256SUMS.txt
 
   deploy:
     name: Deploy the released web bundle

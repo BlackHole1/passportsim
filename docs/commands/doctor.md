@@ -17,9 +17,9 @@ Report the bundled ROM pins, any ROM override and every corpus entry.
 
 The matrix below is the full one; this page is byte-identical on every host.
 
-| macOS | Windows | Browser |
-|---|---|---|
-| yes | yes | no |
+| macOS | Windows | Linux | Browser |
+|---|---|---|---|
+| yes | yes | yes | no |
 
 ## Synopsis
 

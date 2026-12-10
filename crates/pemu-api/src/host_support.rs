@@ -1,5 +1,5 @@
 //! Host availability of a command or option. A table beside `CommandSpec` rather than a field: the
-//! `native_only` annotation is binary, and there are two native hosts.
+//! `native_only` annotation is binary, and there are three native hosts.
 //!
 //! Committed generated docs carry the full matrix and are identical on every host; this table is
 //! read at runtime only, by MCP `tools/list`, `doctor` and the `E_HOST_UNSUPPORTED` refusal.
@@ -10,6 +10,7 @@ use crate::spec::CommandSpec;
 pub enum Host {
     MacOs,
     Windows,
+    Linux,
     Browser,
 }
 
@@ -28,10 +29,15 @@ impl Host {
         {
             Some(Host::Windows)
         }
+        #[cfg(all(not(target_arch = "wasm32"), target_os = "linux"))]
+        {
+            Some(Host::Linux)
+        }
         #[cfg(all(
             not(target_arch = "wasm32"),
             not(target_os = "macos"),
-            not(target_os = "windows")
+            not(target_os = "windows"),
+            not(target_os = "linux")
         ))]
         {
             None
@@ -42,6 +48,7 @@ impl Host {
         match self {
             Host::MacOs => "macos",
             Host::Windows => "windows",
+            Host::Linux => "linux",
             Host::Browser => "browser",
         }
     }
@@ -51,6 +58,7 @@ impl Host {
 pub struct Hosts {
     pub macos: bool,
     pub windows: bool,
+    pub linux: bool,
     pub browser: bool,
 }
 
@@ -59,17 +67,20 @@ impl Hosts {
     pub const ALL: Hosts = Hosts {
         macos: true,
         windows: true,
+        linux: true,
         browser: true,
     };
     pub const NATIVE: Hosts = Hosts {
         macos: true,
         windows: true,
+        linux: true,
         browser: false,
     };
-    /// Oracles and the pty endpoint.
-    pub const MACOS_ONLY: Hosts = Hosts {
+    /// The pty endpoint: the native hosts with POSIX pseudo-terminals.
+    pub const UNIX: Hosts = Hosts {
         macos: true,
         windows: false,
+        linux: true,
         browser: false,
     };
 
@@ -77,6 +88,7 @@ impl Hosts {
         match host {
             Host::MacOs => self.macos,
             Host::Windows => self.windows,
+            Host::Linux => self.linux,
             Host::Browser => self.browser,
         }
     }
@@ -95,25 +107,25 @@ pub struct Support {
 pub const TABLE: &[Support] = &[
     Support {
         name: "endpoint --pty",
-        hosts: Hosts::MACOS_ONLY,
+        hosts: Hosts::UNIX,
         hint: "use `endpoint --tcp`: rfc2217://127.0.0.1:<port> flashes and \
                socket://127.0.0.1:<port> monitors on every host",
     },
-    // Device commands run on both native hosts in a build with feature `device`; a build without it
-    // answers `E_HOST_UNSUPPORTED` naming the build that can. The rows make the docs and the
+    // Device commands run on every native host in a build with feature `device`; a build without
+    // it answers `E_HOST_UNSUPPORTED` naming the build that can. The rows make the docs and the
     // browser refusal say "native only": the web UI never opens a serial port. `plan_flash` and
     // `flash_device --dry-run` open nothing and run on every native host.
     Support {
         name: "device_boot_check",
         hosts: Hosts::NATIVE,
-        hint: "run it with the native CLI on the macOS or Windows host the Passport is attached \
-               to, built with feature `device`; `plan_flash` plans on every host",
+        hint: "run it with the native CLI on the macOS, Windows or Linux host the Passport is \
+               attached to, built with feature `device`; `plan_flash` plans on every host",
     },
     Support {
         name: "flash_device",
         hosts: Hosts::NATIVE,
-        hint: "a real flash runs with the native CLI on the macOS or Windows host the Passport is \
-               attached to, built with feature `device`; `flash_device --dry-run` and \
+        hint: "a real flash runs with the native CLI on the macOS, Windows or Linux host the \
+               Passport is attached to, built with feature `device`; `flash_device --dry-run` and \
                `plan_flash` plan, refuse and report on every native host, and they open nothing",
     },
 ];
@@ -174,7 +186,7 @@ pub fn check_rows(rows: &[Support], specs: &[CommandSpec]) -> Result<(), TablePr
         let Some(spec) = specs.iter().find(|spec| spec.name == command) else {
             return Err(TableProblem::Unknown(row.name));
         };
-        if !row.hosts.macos && !row.hosts.windows && !row.hosts.browser {
+        if !row.hosts.macos && !row.hosts.windows && !row.hosts.linux && !row.hosts.browser {
             return Err(TableProblem::NoHost(row.name));
         }
         if spec.annotations.native_only && row.hosts.browser {
@@ -200,8 +212,9 @@ mod tests {
     fn unlisted_names_run_everywhere() {
         assert_eq!(hosts("no-such-command"), Hosts::ALL);
         assert_eq!(hint("no-such-command"), None);
-        assert!(Hosts::MACOS_ONLY.has(Host::MacOs));
-        assert!(!Hosts::MACOS_ONLY.has(Host::Windows));
+        assert!(Hosts::UNIX.has(Host::MacOs));
+        assert!(Hosts::UNIX.has(Host::Linux));
+        assert!(!Hosts::UNIX.has(Host::Windows));
         assert!(!Hosts::NATIVE.has(Host::Browser));
     }
 

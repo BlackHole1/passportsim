@@ -38,6 +38,9 @@ pub struct Dep {
     pub optional: bool,
     /// The entry's own `features = [..]` list (not the inherited workspace entry's).
     pub features: Vec<String>,
+    /// The `[target.'<cfg>'.…]` table the entry sits in, without the quotes, or `None` for a
+    /// table that applies to every target.
+    pub table: Option<String>,
     /// 1-based line of the entry in the manifest (1 when not found).
     pub line: usize,
 }
@@ -79,10 +82,13 @@ pub fn parse(text: &str, workspace_deps: Option<&toml::Table>) -> Result<Manifes
         .ok_or("no package name")?
         .to_string();
     let mut deps = Vec::new();
-    collect_deps(&table, text, workspace_deps, &mut deps);
+    collect_deps(&table, None, text, workspace_deps, &mut deps);
     if let Some(targets) = table.get("target").and_then(toml::Value::as_table) {
-        for cfg in targets.values().filter_map(toml::Value::as_table) {
-            collect_deps(cfg, text, workspace_deps, &mut deps);
+        for (cfg, table) in targets
+            .iter()
+            .filter_map(|(cfg, v)| Some((cfg, v.as_table()?)))
+        {
+            collect_deps(table, Some(cfg), text, workspace_deps, &mut deps);
         }
     }
     let mut features = BTreeMap::new();
@@ -141,7 +147,13 @@ pub fn parse(text: &str, workspace_deps: Option<&toml::Table>) -> Result<Manifes
     })
 }
 
-fn collect_deps(table: &toml::Table, text: &str, ws: Option<&toml::Table>, out: &mut Vec<Dep>) {
+fn collect_deps(
+    table: &toml::Table,
+    target: Option<&str>,
+    text: &str,
+    ws: Option<&toml::Table>,
+    out: &mut Vec<Dep>,
+) {
     let sections = [
         ("dependencies", DepKind::Normal),
         ("dev-dependencies", DepKind::Dev),
@@ -171,6 +183,7 @@ fn collect_deps(table: &toml::Table, text: &str, ws: Option<&toml::Table>, out: 
                 kind,
                 optional: field("optional").and_then(toml::Value::as_bool) == Some(true),
                 features: string_list(field("features")),
+                table: target.map(str::to_string),
                 line: dep_line(text, kind, key),
             });
         }

@@ -1,6 +1,6 @@
 //! `HostPaths` resolves a directory role (home, config, data root, cache, runtime, logs,
 //! artifacts) to a path. With `xtask/src/hostdirs.rs`, this is the only place that names
-//! `Application Support`, `.config`, `AppData` or `HOME`.
+//! `Application Support`, `.config`, `.local/share`, `AppData`, `HOME` or the `XDG_*` variables.
 //!
 //! Tests stay off real directories: the environment is injected ([`Env`]), and under `cfg(test)`
 //! [`host_base`] has no fallback. That guard reaches only this crate's unit tests; every other
@@ -32,19 +32,21 @@ pub const DATA_ROOT_ENV: &str = "PASSPORTSIM_DATA_ROOT";
 /// A per-user directory role. Other crates ask for a role, never a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Role {
-    /// The user's home directory: `HOME` on macOS, `FOLDERID_Profile` on Windows.
+    /// The user's home directory: `HOME` on macOS and Linux, `FOLDERID_Profile` on Windows.
     Home,
-    /// Configuration, which roams on Windows: `~/.config/passportsim/`, `%APPDATA%\passportsim\`.
+    /// Configuration, which roams on Windows: `~/.config/passportsim/` (Linux:
+    /// `$XDG_CONFIG_HOME/passportsim/`), `%APPDATA%\passportsim\`.
     Config,
-    /// Data root, which must not roam: `~/Library/Application Support/passportsim/`,
-    /// `%LOCALAPPDATA%\passportsim\data\`.
+    /// Data root, which must not roam: `~/Library/Application Support/passportsim/` (Linux:
+    /// `$XDG_DATA_HOME/passportsim/`), `%LOCALAPPDATA%\passportsim\data\`.
     DataRoot,
-    /// Cache: `~/Library/Caches/passportsim/`, `%LOCALAPPDATA%\passportsim\cache\`.
+    /// Cache: `~/Library/Caches/passportsim/` (Linux: `$XDG_CACHE_HOME/passportsim/`),
+    /// `%LOCALAPPDATA%\passportsim\cache\`.
     Cache,
-    /// Runtime state (`serve.json`, the daemon token, the pty link): `~/.passportsim/`,
-    /// `%LOCALAPPDATA%\passportsim\run\`.
+    /// Runtime state (`serve.json`, the daemon token, the pty link): `~/.passportsim/` on macOS
+    /// and Linux, `%LOCALAPPDATA%\passportsim\run\`.
     Runtime,
-    /// Logs: `~/.passportsim/logs/`, `%LOCALAPPDATA%\passportsim\logs\`.
+    /// Logs: `~/.passportsim/logs/` on macOS and Linux, `%LOCALAPPDATA%\passportsim\logs\`.
     Logs,
     /// Artifacts: `<data root>/artifacts/` unless `--artifacts <dir>` gives another directory.
     Artifacts,
@@ -84,7 +86,7 @@ impl fmt::Display for Role {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PathError {
-    /// macOS: `HOME` is unset or empty.
+    /// macOS and Linux: `HOME` is unset or empty.
     HomeNotSet,
     /// Windows: `SHGetKnownFolderPath` failed or returned an empty path.
     KnownFolderUnavailable {
@@ -95,7 +97,7 @@ pub enum PathError {
     },
     /// A test build resolved a role with no override set; `cfg(test)` has no fallback.
     NoFallbackUnderTest,
-    /// The host is neither macOS nor Windows.
+    /// The host is none of macOS, Windows and Linux.
     UnsupportedHost,
 }
 
@@ -112,7 +114,7 @@ impl fmt::Display for PathError {
                 "a test build resolves no real host directory: set an override, or inject an Env",
             ),
             PathError::UnsupportedHost => {
-                f.write_str("host directory roles are defined for macOS and Windows only")
+                f.write_str("host directory roles are defined for macOS, Windows and Linux only")
             }
         }
     }
@@ -133,6 +135,46 @@ pub struct KnownFolders {
     pub local_app_data: PathBuf,
 }
 
+/// The XDG base directories of a Linux host. Each is the variable's value when it is set and
+/// absolute, else its default below `home`: the XDG Base Directory specification says a relative
+/// value is invalid and must be ignored.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct XdgDirs {
+    pub home: PathBuf,
+    /// `XDG_CONFIG_HOME`, default `~/.config`.
+    pub config_home: PathBuf,
+    /// `XDG_DATA_HOME`, default `~/.local/share`.
+    pub data_home: PathBuf,
+    /// `XDG_CACHE_HOME`, default `~/.cache`.
+    pub cache_home: PathBuf,
+}
+
+impl XdgDirs {
+    /// The directories from `home` and the three variables as read; `None`, empty and relative
+    /// values take the default.
+    pub fn resolve(
+        home: PathBuf,
+        config_home: Option<&std::ffi::OsStr>,
+        data_home: Option<&std::ffi::OsStr>,
+        cache_home: Option<&std::ffi::OsStr>,
+    ) -> XdgDirs {
+        let pick = |value: Option<&std::ffi::OsStr>, default: &str| {
+            value
+                .map(Path::new)
+                // The variables hold POSIX paths: absolute means a leading `/`. `has_root` says
+                // that on every host, where `is_absolute` would also want a drive on Windows.
+                .filter(|path| path.has_root())
+                .map_or_else(|| home.join(default), Path::to_path_buf)
+        };
+        XdgDirs {
+            config_home: pick(config_home, ".config"),
+            data_home: pick(data_home, ".local/share"),
+            cache_home: pick(cache_home, ".cache"),
+            home,
+        }
+    }
+}
+
 /// The host base directories a role resolves against.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Base {
@@ -140,14 +182,17 @@ pub enum Base {
     Home(PathBuf),
     /// Windows: every role sits below a known folder.
     Windows(KnownFolders),
+    /// Linux: config, data and cache follow the XDG variables; the rest sits below `HOME`.
+    Linux(XdgDirs),
 }
 
 impl Base {
-    /// `HOME` on macOS, `FOLDERID_Profile` on Windows: what `~/` and `~\` expand against.
+    /// `HOME` on macOS and Linux, `FOLDERID_Profile` on Windows: what `~/` and `~\` expand against.
     pub fn home(&self) -> &Path {
         match self {
             Base::Home(home) => home,
             Base::Windows(folders) => &folders.profile,
+            Base::Linux(dirs) => &dirs.home,
         }
     }
 }
@@ -218,7 +263,24 @@ pub fn host_base() -> Result<Base, PathError> {
     {
         known_folders().map(Base::Windows)
     }
-    #[cfg(all(not(test), not(target_os = "macos"), not(windows)))]
+    #[cfg(all(not(test), target_os = "linux"))]
+    {
+        let home = std::env::var_os("HOME")
+            .filter(|home| !home.is_empty())
+            .ok_or(PathError::HomeNotSet)?;
+        Ok(Base::Linux(XdgDirs::resolve(
+            PathBuf::from(home),
+            std::env::var_os("XDG_CONFIG_HOME").as_deref(),
+            std::env::var_os("XDG_DATA_HOME").as_deref(),
+            std::env::var_os("XDG_CACHE_HOME").as_deref(),
+        )))
+    }
+    #[cfg(all(
+        not(test),
+        not(target_os = "macos"),
+        not(windows),
+        not(target_os = "linux")
+    ))]
     {
         Err(PathError::UnsupportedHost)
     }
@@ -269,6 +331,10 @@ impl Env {
 
     pub fn windows(folders: KnownFolders, overrides: Overrides) -> Env {
         Env::new(Ok(Base::Windows(folders)), overrides)
+    }
+
+    pub fn linux(dirs: XdgDirs, overrides: Overrides) -> Env {
+        Env::new(Ok(Base::Linux(dirs)), overrides)
     }
 
     /// [`host_base`] plus the three `PASSPORTSIM_*` variables. Absent under `cfg(test)`, so a
@@ -358,6 +424,7 @@ impl HostPaths {
         Ok(match self.env.base()? {
             Base::Home(home) => macos_role(home, role),
             Base::Windows(folders) => windows_role(folders, role),
+            Base::Linux(dirs) => linux_role(dirs, role),
         })
     }
 
@@ -415,6 +482,20 @@ fn windows_role(folders: &KnownFolders, role: Role) -> PathBuf {
     }
 }
 
+/// The Linux default of a role: config, data and cache below their XDG directories; runtime and
+/// logs in `~/.passportsim/`, as on macOS.
+fn linux_role(dirs: &XdgDirs, role: Role) -> PathBuf {
+    match role {
+        Role::Home => dirs.home.clone(),
+        Role::Config => dirs.config_home.join(APP_DIR),
+        Role::DataRoot => dirs.data_home.join(APP_DIR),
+        Role::Cache => dirs.cache_home.join(APP_DIR),
+        Role::Runtime => dirs.home.join(".passportsim"),
+        Role::Logs => dirs.home.join(".passportsim").join("logs"),
+        Role::Artifacts => linux_role(dirs, Role::DataRoot).join(ARTIFACTS_DIR),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Serial-device refusal. Every literal below is built with `concat!` so this file holds no
 // device path for the `xtask layering` serial-device lint, which reads string literals.
@@ -424,7 +505,10 @@ fn windows_role(folders: &KnownFolders, role: Role) -> PathBuf {
 pub(crate) const DEV_CU: &str = concat!("/dev/", "cu", ".");
 /// macOS dial-in serial prefix, refused: opening it blocks on carrier.
 pub(crate) const DEV_TTY: &str = concat!("/dev/", "tty", ".");
-/// The controlling terminal, the one macOS path [`refuse_device`] exempts, by exact match.
+/// Linux CDC-ACM serial prefix, the node the Passport's USB Serial/JTAG bridge gets; shared with
+/// the serial enumeration.
+pub(crate) const DEV_TTY_ACM: &str = concat!("/dev/", "tty", "ACM");
+/// The controlling terminal, the one POSIX path [`refuse_device`] exempts, by exact match.
 const CONTROLLING_TERMINAL: &str = concat!("/dev/", "tty");
 /// The Windows console input buffer, exempted by exact match ([`allow_console_buffers`]).
 const CONSOLE_INPUT: &str = concat!("CON", "IN$");
@@ -454,7 +538,8 @@ const PORT_NUMBERS: &[&str] = &[
 /// Why [`refuse_device`] refused a path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reason {
-    /// The path names a macOS serial device by its `/dev/cu.` or `/dev/tty.` prefix.
+    /// The path names a serial device by its macOS `/dev/cu.` or `/dev/tty.` prefix, or its Linux
+    /// `/dev/ttyACM` prefix.
     SerialName,
     /// The path, following symlinks, is a character device.
     CharacterDevice,
@@ -473,7 +558,7 @@ pub enum Reason {
 impl fmt::Display for Reason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Reason::SerialName => "a macOS serial device name",
+            Reason::SerialName => "a serial device name",
             Reason::CharacterDevice => "a character device",
             Reason::BlockDevice => "a block device",
             Reason::DeviceNamespace => "a Windows device-namespace path",
@@ -505,9 +590,10 @@ impl fmt::Display for Refusal {
 impl std::error::Error for Refusal {}
 
 /// Refuses a path that names a host serial device, **before any open**. Every host file open
-/// outside `pemu-planner` goes through this first, and both hosts' rules apply on every host:
+/// outside `pemu-planner` goes through this first, and every host's rules apply on every host:
 ///
-/// 1. **macOS names.** The path, or its absolutization, begins `/dev/cu.` or `/dev/tty.`.
+/// 1. **Serial names.** The path, or its absolutization, begins `/dev/cu.` or `/dev/tty.`
+///    (macOS) or `/dev/ttyACM` (Linux).
 /// 2. **Windows namespaces**, a lexical test that does not depend on normalization: with `/`
 ///    replaced by `\`, the path begins `\\.\` or `\\?\`, except `\\?\<drive>:` and `\\?\UNC\`.
 /// 3. **Windows reserved names.** The final component, case-insensitively, with a trailing `:`,
@@ -517,7 +603,7 @@ impl std::error::Error for Refusal {}
 ///    and Windows 11 stopped mapping a path that begins with a legacy device name to `\\.\NAME`
 ///    while `CreateFile("COM3")` still reaches the port, so rules 2 and 3 are the primary test
 ///    and this one only widens it. A failing absolutization is not a refusal.
-/// 5. **macOS device kinds.** `std::fs::metadata` is a stat, which follows symlinks without
+/// 5. **POSIX device kinds.** `std::fs::metadata` is a stat, which follows symlinks without
 ///    opening, so a symlink to a character or block device is refused too. A stat that fails is
 ///    **not** a refusal: `flash save --out <new file>` names a path that does not exist yet, so
 ///    `ENOENT` means "not a device, carry on".
@@ -566,7 +652,7 @@ pub fn allow_console_buffers() -> [&'static Path; 2] {
 
 /// Rules 1 to 3 of [`refuse_device`]: the name tests, which open nothing.
 fn lexical_device(text: &str) -> Option<Reason> {
-    if text.starts_with(DEV_CU) || text.starts_with(DEV_TTY) {
+    if text.starts_with(DEV_CU) || text.starts_with(DEV_TTY) || text.starts_with(DEV_TTY_ACM) {
         return Some(Reason::SerialName);
     }
     let windows = text.replace('/', "\\");
@@ -895,6 +981,47 @@ mod tests {
         assert_eq!(paths.artifacts(), Ok(data.join("artifacts")));
     }
 
+    fn xdg(config: Option<&str>, data: Option<&str>, cache: Option<&str>) -> XdgDirs {
+        let os = |value: Option<&str>| value.map(|v| std::ffi::OsStr::new(v).to_os_string());
+        XdgDirs::resolve(
+            PathBuf::from("/home/u"),
+            os(config).as_deref(),
+            os(data).as_deref(),
+            os(cache).as_deref(),
+        )
+    }
+
+    #[test]
+    fn linux_role_table_uses_the_xdg_defaults() {
+        let paths = HostPaths::new(Env::linux(xdg(None, None, None), Overrides::default()));
+        let home = Path::new("/home/u");
+        let data = home.join(".local").join("share").join(APP_DIR);
+        assert_eq!(paths.home(), Ok(home.to_path_buf()));
+        assert_eq!(paths.config(), Ok(home.join(".config").join(APP_DIR)));
+        assert_eq!(paths.data_root(), Ok(data.clone()));
+        assert_eq!(paths.cache(), Ok(home.join(".cache").join(APP_DIR)));
+        assert_eq!(paths.runtime(), Ok(home.join(".passportsim")));
+        assert_eq!(paths.logs(), Ok(home.join(".passportsim").join("logs")));
+        assert_eq!(paths.artifacts(), Ok(data.join("artifacts")));
+    }
+
+    /// Absolute XDG values win; empty and relative ones are ignored, as the specification says.
+    #[test]
+    fn linux_xdg_variables_must_be_absolute() {
+        let set = xdg(Some("/x/conf"), Some("/x/data"), Some("/x/cache"));
+        let paths = HostPaths::new(Env::linux(set, Overrides::default()));
+        assert_eq!(paths.config(), Ok(PathBuf::from("/x/conf").join(APP_DIR)));
+        assert_eq!(
+            paths.data_root(),
+            Ok(PathBuf::from("/x/data").join(APP_DIR))
+        );
+        assert_eq!(paths.cache(), Ok(PathBuf::from("/x/cache").join(APP_DIR)));
+        assert_eq!(
+            xdg(Some(""), Some("rel/data"), Some("~/c")),
+            xdg(None, None, None)
+        );
+    }
+
     /// Configuration roams, everything else does not.
     #[test]
     fn windows_role_table() {
@@ -1074,11 +1201,13 @@ mod tests {
     }
 
     #[test]
-    fn refuse_device_covers_the_macos_spellings() {
+    fn refuse_device_covers_the_posix_serial_spellings() {
         for name in [
             "/dev/cu.usbmodem14401",
             "/dev/cu.Bluetooth-Incoming-Port",
             "/dev/tty.usbserial-0001",
+            "/dev/ttyACM0",
+            "/dev/ttyACM12",
         ] {
             assert_eq!(refused(name), Reason::SerialName, "{name}");
         }

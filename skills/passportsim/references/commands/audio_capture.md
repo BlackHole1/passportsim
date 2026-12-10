@@ -4,9 +4,9 @@
 
 Capture the guest's audio output as a WAV artifact with its fundamental and peak.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_audio_capture` | `audio.capture` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_audio_capture` | `audio.capture` | yes | yes | yes | yes |
 
 ## Synopsis
 

@@ -1,12 +1,13 @@
 //! Corpus check of `xtask ci t1`.
 //!
-//! Reads `~/.config/passportsim/corpus.toml` (one table per corpus id, file paths plus an
-//! inline `sha256` table keyed like the paths) and hashes every listed file. It prints only
-//! ids, file kinds and match results: never paths, hashes or contents.
+//! Reads `corpus.toml` of the config role (`~/.config/passportsim/` on macOS and Linux,
+//! `%APPDATA%\passportsim\` on Windows; one table per corpus id, file paths plus an inline
+//! `sha256` table keyed like the paths) and hashes every listed file. It prints only ids, file
+//! kinds and match results: never paths, hashes or contents.
 
 use std::fs::File;
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use sha2::{Digest, Sha256};
@@ -15,8 +16,13 @@ use super::model::{Status, StepResult};
 use super::runner::Ctx;
 use crate::hostdirs::{self, expand_home};
 
-/// Corpus manifest below `HOME` (`docs/quickstart.md`).
-pub const CORPUS_FILE: &str = ".config/passportsim/corpus.toml";
+/// Corpus manifest of the config role (`docs/quickstart.md`).
+pub const CORPUS_FILE: &str = "corpus.toml";
+
+/// The corpus manifest of this host's config role.
+pub fn map_path() -> Result<PathBuf, String> {
+    crate::hostdirs::config_file(CORPUS_FILE)
+}
 
 /// Result for one listed file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,17 +119,18 @@ pub fn sha256_file(path: &Path) -> Option<String> {
 /// The `corpus` step of T1.
 pub fn step(ctx: &mut Ctx) {
     let started = Instant::now();
-    let result = hostdirs::home().and_then(|home| {
-        let text = match std::fs::read_to_string(home.join(CORPUS_FILE)) {
+    let result = map_path().and_then(|map| {
+        let text = match std::fs::read_to_string(&map) {
             Ok(text) => text,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
                 return Err(format!(
-                    "~/{CORPUS_FILE} not found (see docs/quickstart.md)"
+                    "{} not found in the config role (see docs/quickstart.md)",
+                    map.display()
                 ));
             }
-            Err(err) => return Err(format!("cannot read ~/{CORPUS_FILE}: {}", err.kind())),
+            Err(err) => return Err(format!("cannot read {}: {}", map.display(), err.kind())),
         };
-        check(&text, &home, &sha256_file)
+        hostdirs::home().and_then(|home| check(&text, &home, &sha256_file))
     });
     let (status, reason) = match result {
         Err(reason) => (Status::Fail, reason),

@@ -19,7 +19,7 @@ appareil réel (voir [Données secrètes](#données-secrètes)).
 Il faut [Rust](https://rustup.rs) (la chaîne d'outils de `rust-toolchain.toml` s'installe
 d'elle-même), [Bun](https://bun.sh) 1.4.1 ou plus récent (la CI utilise la version de
 `.bun-version`) et [just](https://github.com/casey/just). Les hôtes de développement sont macOS sur
-puce Apple et Windows 10 ou plus récent sur x64.
+puce Apple, Windows 10 ou plus récent sur x64, et Linux sur x86_64 ou aarch64 (glibc).
 
 ```sh
 just setup                        # cible wasm et paquets de la page web
@@ -43,14 +43,14 @@ just ci                 # le niveau T0 : lints, tous les tests et contrôles du 
 ```
 
 `just ci` lance `cargo xtask ci t0`, qui ne demande ni corpus de firmwares ni données d'appareil, se
-comporte de la même façon sous macOS et Windows et teste la machine sur laquelle il tourne.
+comporte de la même façon sous macOS, Windows et Linux et teste la machine sur laquelle il tourne.
 `cargo xtask ci t1` et `t2` ajoutent le corpus, les goldens, les exécutions dans le navigateur, les
 comparaisons avec l'oracle et les benchmarks ; ils tournent sous macOS. GitHub Actions couvre les
-deux hôtes : `pr-check.yml` vérifie chaque pull request sous macOS et Windows, `release.yml`
+trois hôtes : `pr-check.yml` vérifie chaque pull request sous macOS, Windows et Linux, `release.yml`
 publie une version, et `deploy-web.yml` déploie la page web. Pour publier une version, lancez le
 workflow Release depuis l'onglet Actions, éventuellement avec une version ou un incrément (patch par
-défaut) : il crée le tag, construit les deux paquets, publie la GitHub Release avec des notes
-générées et déploie la page web.
+défaut) : il crée le tag, construit les paquets, publie la GitHub Release avec des notes générées et
+déploie la page web.
 
 Liste de contrôle :
 

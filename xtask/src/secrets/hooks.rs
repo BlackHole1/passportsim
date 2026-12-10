@@ -332,7 +332,7 @@ pub fn install(root: &Path, force: bool) -> Result<Vec<(PathBuf, HookState)>, St
     Ok(done)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(unix)]
 fn make_executable(path: &Path) -> Result<(), String> {
     use std::os::unix::fs::PermissionsExt;
     let meta = std::fs::metadata(path)
@@ -345,7 +345,7 @@ fn make_executable(path: &Path) -> Result<(), String> {
 }
 
 /// Windows has no executable bit; Git for Windows runs a hook by its `#!` line instead.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(unix))]
 fn make_executable(_path: &Path) -> Result<(), String> {
     Ok(())
 }

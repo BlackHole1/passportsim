@@ -1,0 +1,31 @@
+# Maintainer: @MAINTAINER@
+# Rendered by packaging/arch/render-pkgbuild.sh for each release; edit the template, not a copy.
+
+pkgname=passportsim-bin
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Emulator of the FoloToy AI Passport (ESP32-C3)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/BlackHole1/passportsim'
+license=('MIT')
+depends=('glibc' 'gcc-libs')
+provides=('passportsim')
+conflicts=('passportsim')
+options=('!strip' '!debug')
+_release="$url/releases/download/v$pkgver"
+source=("70-passportsim.rules::$_release/70-passportsim.rules")
+source_x86_64=("$_release/passportsim-$pkgver-linux-x86_64.tar.gz")
+source_aarch64=("$_release/passportsim-$pkgver-linux-aarch64.tar.gz")
+sha256sums=('@SHA256_RULES@')
+sha256sums_x86_64=('@SHA256_X86_64@')
+sha256sums_aarch64=('@SHA256_AARCH64@')
+
+package() {
+    # The binary checks the package files beside it against its receipt, so the tree stays whole.
+    install -d "$pkgdir/usr/lib" "$pkgdir/usr/bin"
+    cp -R "$srcdir/passportsim-$pkgver-linux-$CARCH" "$pkgdir/usr/lib/passportsim"
+    ln -s ../lib/passportsim/passportsim "$pkgdir/usr/bin/passportsim"
+    install -Dm644 "$srcdir/70-passportsim.rules" "$pkgdir/usr/lib/udev/rules.d/70-passportsim.rules"
+    install -Dm644 "$srcdir/passportsim-$pkgver-linux-$CARCH/LICENSE" \
+        "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

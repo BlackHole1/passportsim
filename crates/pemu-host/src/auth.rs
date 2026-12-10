@@ -29,7 +29,7 @@ impl Token {
         Token(bytes)
     }
 
-    /// A fresh token from OS entropy (`getrandom`, the OS generator on both hosts).
+    /// A fresh token from OS entropy (`getrandom`, the OS generator on every native host).
     pub fn generate() -> Result<Token, TokenError> {
         let mut bytes = [0u8; TOKEN_BYTES];
         getrandom::fill(&mut bytes).map_err(|_| TokenError::NoEntropy)?;

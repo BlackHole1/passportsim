@@ -27,12 +27,13 @@ jobs:
     # parity scenario against the one committed golden, tests/golden/cross-host/parity.txt),
     # `package` (the release package of the host), and on Windows `browsers` (the Playwright rows).
     # With no firmware corpus on a runner, every corpus test reports SKIPPED-CORPUS; T1 and T2 need
-    # the corpus and stay local.
+    # the corpus and stay local. On Linux the `checks` group lints the GTK dialog of the device
+    # build, so libgtk-4-dev is installed first.
     name: T0 ${{ matrix.group }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
         group: [checks, test, package]
         include:
           - os: windows-latest
@@ -48,6 +49,12 @@ jobs:
         with:
           cache-key: t0-${{ matrix.group }}
           save-cache: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Install libgtk-4-dev and pkg-config
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgtk-4-dev pkg-config
 
       - uses: taiki-e/install-action@v2
         if: matrix.group == 'checks'
@@ -97,15 +104,15 @@ jobs:
           retention-days: 7
 
   web-bundle:
-    # A release builds the Windows package with `--payload-from` the macOS one, which refuses any
-    # payload file that differs, the web bundle included. Each host builds the page and lists the
-    # SHA-256 of every file in web/dist; `web-bundle-parity` requires the two lists to be equal, so
-    # a host-dependent bundle fails here rather than in a release.
+    # A release builds the Windows and Linux packages with `--payload-from` the macOS one, which
+    # refuses any payload file that differs, the web bundle included. Each host builds the page and
+    # lists the SHA-256 of every file in web/dist; `web-bundle-parity` requires the lists to be
+    # equal, so a host-dependent bundle fails here rather than in a release.
     name: Web bundle (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -155,13 +162,17 @@ jobs:
           pattern: web-bundle-*
           path: sums
 
-      - name: Compare the macOS and Windows bundles
+      - name: Compare the Windows and Linux bundles with the macOS one
         run: |
           cat sums/web-bundle-macOS/web-bundle.sha256
-          if ! diff sums/web-bundle-macOS/web-bundle.sha256 sums/web-bundle-Windows/web-bundle.sha256; then
-            echo "::error::the web bundle differs between macOS and Windows, so a release's Windows package would refuse the macOS payload"
-            exit 1
-          fi
+          status=0
+          for os in Windows Linux; do
+            if ! diff sums/web-bundle-macOS/web-bundle.sha256 "sums/web-bundle-$os/web-bundle.sha256"; then
+              echo "::error::the web bundle differs between macOS and $os, so a release's $os package would refuse the macOS payload"
+              status=1
+            fi
+          done
+          exit "$status"
 
   web:
     # A macOS T0 runs no browser, so the page's type checks and the Playwright rows of the macOS

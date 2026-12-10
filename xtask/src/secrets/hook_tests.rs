@@ -91,7 +91,7 @@ fn hooks_install_is_executable_and_idempotent() {
         let text = std::fs::read_to_string(hook(name)).expect("hook file");
         assert!(text.starts_with("#!/bin/sh\n") && text.contains(hooks::HOOK_MARKER));
         assert!(text.ends_with(check), "{text}");
-        #[cfg(target_os = "macos")]
+        #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             let mode = std::fs::metadata(hook(name))

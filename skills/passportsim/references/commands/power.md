@@ -4,9 +4,9 @@
 
 Press or hold the power button, or set the battery.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_power` | none | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_power` | none | yes | yes | yes | yes |
 
 ## Synopsis
 

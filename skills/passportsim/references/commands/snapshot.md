@@ -4,9 +4,9 @@
 
 Save, restore, list, fork, export and import instance state.
 
-| MCP tool | Scenario step | macOS | Windows | Browser |
-|---|---|---|---|---|
-| `passport_snapshot` | `snapshot` | yes | yes | yes |
+| MCP tool | Scenario step | macOS | Windows | Linux | Browser |
+|---|---|---|---|---|---|
+| `passport_snapshot` | `snapshot` | yes | yes | yes | yes |
 
 ## Synopsis
 

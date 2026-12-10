@@ -2,9 +2,9 @@
 //!
 //! Listing candidate devices is the only flash step that runs before a person confirms anything,
 //! so it must touch nothing: opening a CDC port can block on carrier, a Windows open can disturb
-//! the device, and esptool would put the app into download mode. Both hosts ask the OS registry
-//! instead (IOKit on macOS, SetupAPI on Windows), and match on USB identifiers, never on a port
-//! name, which any adapter can have. Any other host gets `E_HOST_UNSUPPORTED`.
+//! the device, and esptool would put the app into download mode. Every host asks the OS registry
+//! instead (IOKit on macOS, SetupAPI on Windows, sysfs on Linux), and matches on USB identifiers,
+//! never on a port name, which any adapter can have. Any other host gets `E_HOST_UNSUPPORTED`.
 //!
 //! The feature pulls in no serial-port crate (only `pemu-planner` may have one); on Windows it
 //! enables only the SetupAPI feature of `windows-sys`. `cargo xtask layering` checks both.
@@ -22,7 +22,8 @@ pub const PID: u16 = 0x1001;
 /// path a later step would open: no serial number or product string, which identify a unit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SerialDevice {
-    /// The call-out device on macOS, the port name on Windows. Opened only after confirmation.
+    /// The call-out device on macOS, the port name on Windows, and the `/dev/ttyACM<n>` node on
+    /// Linux. Opened only after confirmation.
     pub path: PathBuf,
     pub vid: u16,
     pub pid: u16,
@@ -42,6 +43,12 @@ pub trait SerialEnumeration: Send + Sync {
 }
 
 pub fn enumerator() -> &'static dyn SerialEnumeration {
+    #[cfg(target_os = "linux")]
+    {
+        static SYSFS: std::sync::LazyLock<sysfs::Sysfs> =
+            std::sync::LazyLock::new(sysfs::Sysfs::new);
+        &*SYSFS
+    }
     #[cfg(target_os = "macos")]
     {
         &macos::IoKit
@@ -50,7 +57,7 @@ pub fn enumerator() -> &'static dyn SerialEnumeration {
     {
         &setupapi::SetupApi
     }
-    #[cfg(not(any(target_os = "macos", windows)))]
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     {
         &unsupported::NoEnumeration
     }
@@ -61,15 +68,16 @@ pub fn discover() -> Result<Vec<SerialDevice>, ApiError> {
     enumerator().enumerate(VID, PID)
 }
 
-/// `E_HOST_UNSUPPORTED` with a host-neutral alternative, for a host other than macOS or Windows.
-/// Built outside the `cfg` arm so both supported hosts can test it.
+/// `E_HOST_UNSUPPORTED` with a host-neutral alternative, for a host other than macOS, Windows or
+/// Linux. Built outside the `cfg` arm so the supported hosts can test it.
 pub fn host_unsupported() -> ApiError {
     ApiError::new(
         E_HOST_UNSUPPORTED,
-        "serial enumeration runs on macOS (IOKit) and Windows (SetupAPI) only",
+        "serial enumeration runs on macOS (IOKit), Windows (SetupAPI) and Linux (sysfs) only",
     )
     .with_hint(
-        "run the planner with `--dry-run`, which is host-neutral, or flash from macOS or Windows",
+        "run the planner with `--dry-run`, which is host-neutral, or flash from macOS, Windows or \
+         Linux",
     )
 }
 
@@ -92,8 +100,8 @@ fn usb_ids(hardware_id: &str) -> Option<(u16, u16)> {
     Some((field("VID_")?, field("PID_")?))
 }
 
-/// The arm of a host that is neither macOS nor Windows.
-#[cfg(not(any(target_os = "macos", windows)))]
+/// The arm of a host that is none of macOS, Windows and Linux.
+#[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
 mod unsupported {
     use super::{ApiError, SerialDevice, SerialEnumeration};
 
@@ -595,6 +603,171 @@ mod setupapi {
     // End of the SetupAPI arm.
 }
 
+/// The sysfs backend.
+#[cfg(target_os = "linux")]
+mod sysfs {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use pemu_api::error::E_INTERNAL;
+    use pemu_planner::flow::DevicePaths as _;
+
+    use super::{ApiError, SerialDevice, SerialEnumeration};
+    use crate::paths::DEV_TTY_ACM;
+
+    /// The class entry name of the Passport's node; its `/dev` name is [`DEV_TTY_ACM`] plus the
+    /// digits.
+    const CLASS_STEM: &str = "ttyACM";
+    /// How far above the interface the USB device carrying `idVendor` can sit: the interface
+    /// itself, the device above it, and the hub that hosts the device.
+    const ID_LEVELS: usize = 3;
+
+    /// The sysfs tree: `/sys` in production, a fake tree in a test.
+    pub struct Sysfs {
+        root: PathBuf,
+    }
+
+    impl Sysfs {
+        pub fn new() -> Sysfs {
+            Sysfs {
+                root: PathBuf::from("/sys"),
+            }
+        }
+
+        #[cfg(test)]
+        fn at(root: impl Into<PathBuf>) -> Sysfs {
+            Sysfs { root: root.into() }
+        }
+    }
+
+    /// One four-digit hexadecimal sysfs id, without the newline sysfs appends.
+    fn id(path: &Path) -> Option<u16> {
+        let text = fs::read_to_string(path).ok()?;
+        let text = text.trim();
+        if text.len() != 4 {
+            return None;
+        }
+        u16::from_str_radix(text, 16).ok()
+    }
+
+    /// The USB identifiers of the device above one node: they sit on the USB device, one or two
+    /// levels above the interface the node's `device` link names.
+    fn usb_ids(mut dir: PathBuf) -> Option<(u16, u16)> {
+        for _ in 0..ID_LEVELS {
+            if let (Some(vid), Some(pid)) = (id(&dir.join("idVendor")), id(&dir.join("idProduct")))
+            {
+                return Some((vid, pid));
+            }
+            dir = dir.parent()?.to_path_buf();
+        }
+        None
+    }
+
+    impl SerialEnumeration for Sysfs {
+        /// Walks `/sys/class/tty/ttyACM*` and keeps the nodes whose USB device carries `(vid, pid)`,
+        /// reported as their `/dev` name. Only sysfs is read: the `/dev` node is neither opened nor
+        /// statted. A failing sysfs read is `E_INTERNAL`, not `E_HOST_UNSUPPORTED`, since Linux
+        /// supports it.
+        fn enumerate(&self, vid: u16, pid: u16) -> Result<Vec<SerialDevice>, ApiError> {
+            let class = self.root.join("class").join("tty");
+            let entries = fs::read_dir(&class).map_err(|e| {
+                ApiError::new(
+                    E_INTERNAL,
+                    format!(
+                        "sysfs refused the serial-device lookup ({}), so no port could be \
+                         enumerated",
+                        e.kind()
+                    ),
+                )
+            })?;
+            let mut found = Vec::new();
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let Some(digits) = name.to_str().and_then(|n| n.strip_prefix(CLASS_STEM)) else {
+                    continue;
+                };
+                let path = format!("{DEV_TTY_ACM}{digits}");
+                if !pemu_planner::exec::AcmPaths.is_flash_port(&path) {
+                    continue;
+                }
+                let ids = fs::canonicalize(entry.path().join("device"))
+                    .ok()
+                    .and_then(usb_ids);
+                if ids == Some((vid, pid)) {
+                    found.push(SerialDevice {
+                        path: PathBuf::from(path),
+                        vid,
+                        pid,
+                    });
+                }
+            }
+            found.sort_by(|a, b| a.path.cmp(&b.path));
+            Ok(found)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use crate::platform::scratch_dir;
+        use crate::platform::serial::{PID, VID};
+
+        /// One `ttyACM<n>` whose `device` link and USB device carry `vid:pid`.
+        fn node(root: &Path, device: &str, tty: &str, vid: &str, pid: &str) {
+            let interface = root
+                .join("devices/usb1")
+                .join(device)
+                .join(format!("{device}:1.0"));
+            let tty_dir = interface.join("tty").join(tty);
+            fs::create_dir_all(&tty_dir).expect("tty node");
+            std::os::unix::fs::symlink(format!("../../../{device}:1.0"), tty_dir.join("device"))
+                .expect("device link");
+            fs::write(
+                interface.parent().expect("device dir").join("idVendor"),
+                format!("{vid}\n"),
+            )
+            .expect("idVendor");
+            fs::write(
+                interface.parent().expect("device dir").join("idProduct"),
+                format!("{pid}\n"),
+            )
+            .expect("idProduct");
+            std::os::unix::fs::symlink(
+                format!("../../devices/usb1/{device}/{device}:1.0/tty/{tty}"),
+                root.join("class/tty").join(tty),
+            )
+            .expect("class link");
+        }
+
+        #[test]
+        fn enumeration_reads_the_usb_device_above_the_node() {
+            let root = scratch_dir("sysfs");
+            fs::create_dir_all(root.join("class/tty")).expect("class");
+            node(&root, "1-1", "ttyACM0", "303a", "1001");
+            node(&root, "1-2", "ttyACM1", "0403", "6001");
+            let enumeration = Sysfs::at(&root);
+
+            let found = enumeration.enumerate(VID, PID).expect("sysfs");
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].path, PathBuf::from(format!("{DEV_TTY_ACM}0")));
+            assert!(found[0].is_passport_bridge());
+
+            let other = enumeration
+                .enumerate(0x0403, 0x6001)
+                .expect("the other bridge");
+            assert_eq!(other.len(), 1, "{other:?}");
+            assert_eq!(other[0].path, PathBuf::from(format!("{DEV_TTY_ACM}1")));
+            assert!(
+                enumeration
+                    .enumerate(0xFFFF, 0xFFFF)
+                    .expect("no match")
+                    .is_empty()
+            );
+            let _ = fs::remove_dir_all(&root);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -657,7 +830,8 @@ mod tests {
         }
     }
 
-    #[cfg(any(target_os = "macos", windows))]
+    /// The registry is asked for a vendor pair nothing carries: an empty answer, not a refusal.
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     #[test]
     fn matching_is_on_the_identifiers() {
         let found = enumerator()
@@ -686,16 +860,17 @@ mod tests {
         }
     }
 
-    #[cfg(any(target_os = "macos", windows))]
+    #[cfg(any(target_os = "macos", windows, target_os = "linux"))]
     #[test]
     fn enumeration_is_repeatable() {
         assert_eq!(discover().expect("first"), discover().expect("second"));
     }
 
-    #[cfg(not(any(target_os = "macos", windows)))]
+    /// Every supported host enumerates; only a host that is none of them refuses.
+    #[cfg(not(any(target_os = "macos", windows, target_os = "linux")))]
     #[test]
     fn a_third_host_refuses_instead_of_enumerating() {
-        let e = discover().expect_err("no enumeration off macOS");
+        let e = discover().expect_err("no enumeration off macOS, Windows and Linux");
         assert_eq!(e.code, E_HOST_UNSUPPORTED, "{e}");
         let e = enumerator()
             .enumerate(NO_SUCH_DEVICE.0, NO_SUCH_DEVICE.1)
@@ -721,7 +896,7 @@ mod tests {
         );
     }
 
-    /// Asserted on both supported hosts because neither runs the third-host arm.
+    /// Asserted on every supported host because none of them runs the third-host arm.
     #[test]
     fn a_third_host_is_host_unsupported() {
         let e = host_unsupported();
