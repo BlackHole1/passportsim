@@ -12,7 +12,8 @@ name = "passportsim"
 path = "src/main.rs"
 
 [features]
-# The Linux confirmation dialog, forwarded to the host layer. Linux release packages enable it.
+# The Linux confirmation dialog, forwarded to the host layer. Source builds only: the Linux
+# release packages are built without it.
 gtk = ["pemu-host/gtk"]
 
 [dependencies]

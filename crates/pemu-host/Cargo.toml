@@ -18,9 +18,10 @@ bundled-rom = ["pemu-loader/bundled-rom"]
 # `--features device` gives the whole group. On Windows it enables the SetupAPI feature of
 # `windows-sys`, allowed only behind this feature (`cargo xtask layering` checks it).
 device = ["pemu-planner/device", "windows-sys/Win32_Devices_DeviceAndDriverInstallation"]
-# The GTK4 confirmation dialog on Linux. Without it this build has no dialog and confirmation
-# falls back to the terminal's one-time code; Linux release packages enable it and declare
-# libgtk-4 as a runtime dependency. On macOS and Windows the feature builds nothing.
+# The GTK4 confirmation dialog on Linux, for source builds with feature `device`. Without it this
+# build has no dialog and confirmation falls back to the terminal's one-time code. The Linux
+# release packages leave it off (they cannot flash a device either), so they need no libgtk-4. On
+# macOS and Windows the feature builds nothing.
 gtk = ["dep:gtk4"]
 
 [dependencies]
