@@ -84,6 +84,10 @@ pub enum Policy {
 }
 
 fn main() -> ExitCode {
+    // First, before any argument is read: the Linux GTK dialog runs in a copy of this binary.
+    if let Some(code) = pemu_host::platform::dialog_helper() {
+        return code;
+    }
     let outcome = run(
         &std::env::args_os().collect::<Vec<OsString>>(),
         &mut HostJson,

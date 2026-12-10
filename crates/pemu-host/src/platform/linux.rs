@@ -6,7 +6,9 @@
 //! by hand, since std already links libc, so there is no `libc` dependency or build script.
 //!
 //! The dialog is behind feature `gtk`: without it this build has no dialogs and confirmation falls
-//! back to the terminal's one-time code, or fails closed on a console-less daemon.
+//! back to the terminal's one-time code, or fails closed on a console-less daemon. With it, each
+//! dialog is a short-lived helper process (this binary, re-executed), so GTK never runs inside the
+//! daemon.
 
 use std::path::PathBuf;
 
@@ -262,116 +264,268 @@ mod dialog {
     }
 }
 
-/// The GTK4 dialog. GTK may only be called from the thread that initialised it, while
-/// [`super::Dialog::ask`] comes from arbitrary worker threads, so one dedicated thread owns GTK and
-/// serves one window per request.
+/// The dialog helper's entry point, see [`super::dialog_helper`]. Only a build with feature `gtk`
+/// has one.
+pub(super) fn dialog_helper() -> Option<std::process::ExitCode> {
+    #[cfg(feature = "gtk")]
+    {
+        dialog::helper_main()
+    }
+    #[cfg(not(feature = "gtk"))]
+    {
+        None
+    }
+}
+
+/// The argument that makes this binary the dialog helper ([`super::dialog_helper`]). Together with
+/// [`HELPER_ENV`], so a person typing it gets the CLI's usage error instead of a window.
+#[cfg(any(feature = "gtk", test))]
+const HELPER_ARG: &str = "--pemu-internal-gtk-dialog";
+/// Set to `1` on the helper process only.
+#[cfg(any(feature = "gtk", test))]
+const HELPER_ENV: &str = "PEMU_GTK_DIALOG_HELPER";
+/// The helper's exit code when GTK could not be initialised (no compositor listening, no D-Bus
+/// session, a driver the toolkit refuses).
+#[cfg(any(feature = "gtk", test))]
+const EXIT_INIT_FAILED: u8 = 3;
+/// The helper's exit code when its request on stdin did not parse.
+#[cfg(any(feature = "gtk", test))]
+const EXIT_BAD_REQUEST: u8 = 4;
+/// The most a request may hold; a plan summary is a few kilobytes.
+#[cfg(any(feature = "gtk", test))]
+const MAX_REQUEST: usize = 1 << 20;
+
+#[cfg(any(feature = "gtk", test))]
+impl Outcome {
+    /// The line the helper prints for this outcome, the whole of its stdout.
+    #[cfg(any(feature = "gtk", test))]
+    fn token(self) -> &'static str {
+        match self {
+            Outcome::Confirm => "confirm",
+            Outcome::Cancel => "cancel",
+            Outcome::Closed => "closed",
+            Outcome::Escape => "escape",
+            Outcome::Timeout => "timeout",
+        }
+    }
+}
+
+/// The helper's request on stdin: the title, one NUL, the body. Neither may contain a NUL.
+#[cfg(any(feature = "gtk", test))]
+fn encode_request(title: &str, body: &str) -> Vec<u8> {
+    let strip = |text: &str| text.replace('\0', "");
+    let mut bytes = strip(title).into_bytes();
+    bytes.push(0);
+    bytes.extend_from_slice(strip(body).as_bytes());
+    bytes
+}
+
+#[cfg(any(feature = "gtk", test))]
+fn decode_request(bytes: &[u8]) -> Option<(String, String)> {
+    if bytes.len() > MAX_REQUEST {
+        return None;
+    }
+    let split = bytes.iter().position(|&b| b == 0)?;
+    let title = std::str::from_utf8(&bytes[..split]).ok()?;
+    let body = std::str::from_utf8(&bytes[split + 1..]).ok()?;
+    if body.contains('\0') {
+        return None;
+    }
+    Some((title.to_owned(), body.to_owned()))
+}
+
+/// What the parent makes of a finished helper.
+#[cfg(any(feature = "gtk", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Reply {
+    /// The helper showed the window and printed how it ended.
+    Answered(Outcome),
+    /// GTK could not be initialised: no dialog was shown.
+    InitFailed,
+    /// Anything else: a crash, a signal, a kill at the deadline, unknown output. Never a yes.
+    Failed,
+}
+
+/// The reply of a helper that exited with `code` (`None` for a signal) after printing `stdout`.
+/// Only exit code 0 and exactly one known token line answer, so a helper that dies after printing
+/// `confirm`, or prints anything more, does not confirm.
+#[cfg(any(feature = "gtk", test))]
+fn parse_reply(code: Option<i32>, stdout: &[u8]) -> Reply {
+    match code {
+        Some(0) => {}
+        Some(code) if code == i32::from(EXIT_INIT_FAILED) => return Reply::InitFailed,
+        _ => return Reply::Failed,
+    }
+    let Some(line) = stdout.strip_suffix(b"\n") else {
+        return Reply::Failed;
+    };
+    [
+        Outcome::Confirm,
+        Outcome::Cancel,
+        Outcome::Closed,
+        Outcome::Escape,
+        Outcome::Timeout,
+    ]
+    .into_iter()
+    .find(|outcome| outcome.token().as_bytes() == line)
+    .map_or(Reply::Failed, Reply::Answered)
+}
+
+/// The GTK4 dialog, raised by a short-lived helper process: this binary re-executed with
+/// [`HELPER_ARG`]. The daemon never initialises GTK itself, so a display server that goes away
+/// (a logout, a compositor restart, a dropped `ssh -X`) can only end the helper, whose fatal
+/// connection handler exits, and never the daemon; and each window ends with its process, so
+/// nothing is left on screen once an answer is in. Concurrent requests get a window each.
 #[cfg(feature = "gtk")]
 mod dialog {
     use std::cell::Cell;
-    use std::path::PathBuf;
+    use std::ffi::OsStr;
+    use std::io::{BufRead as _, Read as _, Write as _};
+    use std::path::{Path, PathBuf};
+    use std::process::{Child, Command, ExitCode, Stdio};
     use std::rc::Rc;
-    use std::sync::LazyLock;
-    use std::sync::mpsc::{self, Receiver, Sender};
-    use std::time::Duration;
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
 
     use gtk4::prelude::*;
 
     use super::super::{Confirmation, DialogAvailability, PlatformError};
-    use super::{Outcome, dialog_answer};
+    use super::{
+        EXIT_BAD_REQUEST, EXIT_INIT_FAILED, HELPER_ARG, HELPER_ENV, MAX_REQUEST, Outcome, Reply,
+        decode_request, dialog_answer, encode_request, parse_reply,
+    };
 
     /// No display variable, so GTK could not open anything: an `ssh` login without `-X`, a
     /// `systemd` unit with no session, a console-only boot.
     const NO_DISPLAY: &str =
         "neither WAYLAND_DISPLAY nor DISPLAY is set, so no dialog can be raised";
-    /// A display was named but GTK4 still failed: no compositor listening, no D-Bus session, a
-    /// driver the toolkit refuses.
+    /// A display was named but GTK4 still failed in the helper.
     const GTK_INIT_FAILED: &str = "GTK4 could not be initialised, so no dialog can be raised";
+    /// The helper ended without an answer the parent could read.
+    const HELPER_FAILED: &str = "the GTK dialog helper ended without an answer";
+    /// The running binary. `/proc/self/exe` rather than its path: the helper is this very build
+    /// even if the file was replaced by an upgrade since the daemon started.
+    const SELF_EXE: &str = "/proc/self/exe";
     /// How long the dialog waits before it is a decline, so a wedged compositor cannot block the
     /// command for ever. Long enough to read a plan; the same as the macOS alert.
     const DIALOG_TIMEOUT_SECONDS: u32 = 120;
-    /// Slack over the dialog's own timeout for the request to travel back, so a `ask` that returns
-    /// [`Confirmation::Declined`] is bounded even if the GTK thread died.
+    /// Slack over the dialog's own timeout for GTK to start and the answer to travel back. At the
+    /// deadline the helper is killed and the answer is a decline.
     const ANSWER_DEADLINE: Duration = Duration::from_secs(DIALOG_TIMEOUT_SECONDS as u64 + 30);
-    /// How long the GTK thread may take to initialise before the first call reports failure.
-    const INIT_DEADLINE: Duration = Duration::from_secs(30);
-
-    /// One confirmation for the GTK thread. The answer travels back on `answer`, so a thread that
-    /// left the window open still cannot block the caller.
-    struct Request {
-        title: String,
-        body: String,
-        answer: Sender<Outcome>,
-    }
+    /// How long a helper that has printed its answer may take to exit.
+    const EXIT_DEADLINE: Duration = Duration::from_secs(5);
+    /// The longest reply line read: the tokens are a few bytes.
+    const MAX_REPLY: u64 = 64;
 
     pub(super) fn availability() -> DialogAvailability {
         if std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_none() {
             return DialogAvailability::Unavailable(NO_DISPLAY);
         }
-        match service() {
-            Some(_) => DialogAvailability::Available,
-            None => DialogAvailability::Unavailable(GTK_INIT_FAILED),
-        }
+        DialogAvailability::Available
     }
 
     pub(super) fn ask(title: &str, body: &str) -> Result<Confirmation, PlatformError> {
-        let Some(requests) = service() else {
-            return Err(PlatformError::Unsupported(GTK_INIT_FAILED));
-        };
-        let (answer, answered) = mpsc::channel();
-        requests
-            .send(Request {
-                title: title.to_owned(),
-                body: body.to_owned(),
-                answer,
-            })
-            .map_err(|_| {
-                PlatformError::io(
-                    PathBuf::new(),
-                    std::io::Error::other("the GTK dialog thread is not running"),
-                )
-            })?;
-        let outcome = answered
-            .recv_timeout(ANSWER_DEADLINE)
-            .unwrap_or(Outcome::Timeout);
-        Ok(dialog_answer(outcome))
-    }
-
-    /// The request channel of the GTK thread, started on first use. `None` when GTK could not be
-    /// initialised, which is the one failure a later call cannot retry past.
-    static SERVICE: LazyLock<Option<Sender<Request>>> = LazyLock::new(start);
-
-    fn service() -> Option<&'static Sender<Request>> {
-        SERVICE.as_ref()
-    }
-
-    /// Starts the GTK thread and waits for it to initialise, so `Available` means GTK answered.
-    fn start() -> Option<Sender<Request>> {
-        let (requests, incoming) = mpsc::channel();
-        let (ready, started) = mpsc::channel();
-        std::thread::Builder::new()
-            .name("pemu-dialog".to_owned())
-            .spawn(move || match gtk4::init() {
-                Ok(()) => {
-                    let _ = ready.send(true);
-                    serve(incoming);
-                }
-                Err(_) => {
-                    let _ = ready.send(false);
-                }
-            })
-            .ok()?;
-        started
-            .recv_timeout(INIT_DEADLINE)
-            .ok()?
-            .then_some(requests)
-    }
-
-    /// Serves requests until the channel closes, which is process exit.
-    fn serve(incoming: Receiver<Request>) {
-        for request in incoming {
-            let outcome = show(&request.title, &request.body);
-            let _ = request.answer.send(outcome);
+        let failed =
+            |why: &'static str| PlatformError::io(PathBuf::new(), std::io::Error::other(why));
+        let mut child = Command::new(SELF_EXE)
+            .arg(HELPER_ARG)
+            .env(HELPER_ENV, "1")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| PlatformError::io(Path::new(SELF_EXE), e))?;
+        let deadline = Instant::now() + ANSWER_DEADLINE;
+        let request = encode_request(title, body);
+        // The helper reads all of stdin before it prints anything, so writing first cannot
+        // deadlock; a helper that died early makes the write fail, which is no answer.
+        let wrote = child
+            .stdin
+            .take()
+            .map(|mut stdin| stdin.write_all(&request))
+            .is_some_and(|written| written.is_ok());
+        if !wrote {
+            reap(&mut child, Instant::now());
+            return Err(failed(HELPER_FAILED));
         }
+        let Some(stdout) = child.stdout.take() else {
+            reap(&mut child, Instant::now());
+            return Err(failed(HELPER_FAILED));
+        };
+        // One line, read on a thread so the deadline holds even if the helper never prints.
+        let (line, read) = mpsc::channel();
+        std::thread::Builder::new()
+            .name("pemu-dialog-reply".to_owned())
+            .spawn(move || {
+                let mut reply = Vec::new();
+                let _ =
+                    std::io::BufReader::new(stdout.take(MAX_REPLY)).read_until(b'\n', &mut reply);
+                let _ = line.send(reply);
+            })
+            .map_err(|e| PlatformError::io(PathBuf::new(), e))?;
+        let Ok(reply) = read.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        else {
+            // No answer in time: the window goes with its process, and nothing confirmed.
+            reap(&mut child, Instant::now());
+            return Ok(dialog_answer(Outcome::Timeout));
+        };
+        let code = reap(&mut child, Instant::now() + EXIT_DEADLINE);
+        match parse_reply(code, &reply) {
+            Reply::Answered(outcome) => Ok(dialog_answer(outcome)),
+            Reply::InitFailed => Err(PlatformError::Unsupported(GTK_INIT_FAILED)),
+            Reply::Failed => Err(failed(HELPER_FAILED)),
+        }
+    }
+
+    /// Waits for the helper until `deadline`, then kills it. Its exit code, or `None` when it was
+    /// killed or ended by a signal.
+    fn reap(child: &mut Child, deadline: Instant) -> Option<i32> {
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => return status.code(),
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(20));
+                }
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return None;
+                }
+            }
+        }
+    }
+
+    /// The helper side: `None` unless this process was started by [`ask`].
+    pub(super) fn helper_main() -> Option<ExitCode> {
+        if std::env::args_os().nth(1).as_deref() != Some(OsStr::new(HELPER_ARG))
+            || std::env::var_os(HELPER_ENV).as_deref() != Some(OsStr::new("1"))
+        {
+            return None;
+        }
+        let mut request = Vec::new();
+        let limit = u64::try_from(MAX_REQUEST).unwrap_or(u64::MAX) + 1;
+        if std::io::stdin()
+            .take(limit)
+            .read_to_end(&mut request)
+            .is_err()
+        {
+            return Some(ExitCode::from(EXIT_BAD_REQUEST));
+        }
+        let Some((title, body)) = decode_request(&request) else {
+            return Some(ExitCode::from(EXIT_BAD_REQUEST));
+        };
+        if gtk4::init().is_err() {
+            return Some(ExitCode::from(EXIT_INIT_FAILED));
+        }
+        let outcome = show(&title, &body);
+        let mut stdout = std::io::stdout().lock();
+        if writeln!(stdout, "{}", outcome.token())
+            .and_then(|()| stdout.flush())
+            .is_err()
+        {
+            return Some(ExitCode::FAILURE);
+        }
+        Some(ExitCode::SUCCESS)
     }
 
     /// Shows one window and runs its main loop until it ends. The first ending wins, so a Confirm
@@ -463,7 +617,7 @@ mod dialog {
         cancel.grab_focus();
         window.present();
         main_loop.run();
-        window.destroy();
+        // The window goes with the helper process, which exits right after printing the answer.
         answer.get().unwrap_or(Outcome::Timeout)
     }
 }
@@ -530,6 +684,73 @@ mod tests {
                 "{outcome:?} is not a Confirm click"
             );
         }
+    }
+
+    /// The request survives the pipe whole, and a NUL cannot move the title/body split.
+    #[test]
+    fn the_helper_request_round_trips() {
+        let bytes = encode_request("Flash the device?", "line 1\nline 2: ü");
+        assert_eq!(
+            decode_request(&bytes),
+            Some((
+                "Flash the device?".to_owned(),
+                "line 1\nline 2: ü".to_owned()
+            ))
+        );
+        let bytes = encode_request("a\0b", "c\0d");
+        assert_eq!(
+            decode_request(&bytes),
+            Some(("ab".to_owned(), "cd".to_owned()))
+        );
+        assert_eq!(decode_request(b"no separator"), None);
+        assert_eq!(decode_request(b"t\0b\0extra"), None);
+        assert_eq!(decode_request(b"\xff\0body"), None, "not UTF-8");
+        assert_eq!(decode_request(&vec![b'x'; MAX_REQUEST + 1]), None);
+    }
+
+    /// Only exit code 0 with exactly one known line answers; nothing else can confirm.
+    #[test]
+    fn only_a_clean_exit_with_the_confirm_line_confirms() {
+        for outcome in [
+            Outcome::Confirm,
+            Outcome::Cancel,
+            Outcome::Closed,
+            Outcome::Escape,
+            Outcome::Timeout,
+        ] {
+            let line = format!("{}\n", outcome.token());
+            assert_eq!(
+                parse_reply(Some(0), line.as_bytes()),
+                Reply::Answered(outcome)
+            );
+        }
+        assert_eq!(
+            parse_reply(Some(1), b"confirm\n"),
+            Reply::Failed,
+            "a failing exit"
+        );
+        assert_eq!(
+            parse_reply(None, b"confirm\n"),
+            Reply::Failed,
+            "a signal or a kill"
+        );
+        assert_eq!(
+            parse_reply(Some(0), b"confirm"),
+            Reply::Failed,
+            "no newline"
+        );
+        assert_eq!(parse_reply(Some(0), b"confirm\nconfirm\n"), Reply::Failed);
+        assert_eq!(parse_reply(Some(0), b"Confirm\n"), Reply::Failed);
+        assert_eq!(parse_reply(Some(0), b""), Reply::Failed, "no answer at all");
+        assert_eq!(
+            parse_reply(Some(i32::from(EXIT_INIT_FAILED)), b""),
+            Reply::InitFailed
+        );
+        assert_eq!(
+            parse_reply(Some(i32::from(EXIT_BAD_REQUEST)), b""),
+            Reply::Failed
+        );
+        assert!(HELPER_ARG.starts_with("--") && !HELPER_ENV.is_empty());
     }
 
     /// Never raises a dialog when none can be shown. With a display (and feature `gtk`) the gate

@@ -531,6 +531,21 @@ pub trait Host: Send + Sync {
     }
 }
 
+/// The confirmation dialog's helper process. A binary that may raise the Linux GTK dialog calls
+/// this first thing in `main`: the dialog runs in a short-lived copy of the binary, and when this
+/// process is that copy it shows the window, prints the answer and returns the exit code. Every
+/// other process, and every build without a helper, gets `None` and carries on.
+pub fn dialog_helper() -> Option<std::process::ExitCode> {
+    #[cfg(target_os = "linux")]
+    {
+        linux::dialog_helper()
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
+}
+
 /// The services of the running host. This and the `cfg` arms below are the only place in the
 /// workspace that selects a host implementation.
 pub fn host() -> &'static dyn Host {
