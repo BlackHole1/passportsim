@@ -106,6 +106,8 @@ windows-sys = { version = "0.101.0", features = [
   "Win32_System_Console",
   "Win32_System_Diagnostics_Debug",
   "Win32_System_ErrorReporting",
+  # `WSAIoctl` of `platform::connect_loopback` takes an `OVERLAPPED` pointer.
+  "Win32_System_IO",
   "Win32_System_JobObjects",
   "Win32_System_Memory",
   "Win32_System_Registry",
