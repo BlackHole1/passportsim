@@ -161,7 +161,9 @@ impl XdgDirs {
         let pick = |value: Option<&std::ffi::OsStr>, default: &str| {
             value
                 .map(Path::new)
-                .filter(|path| path.is_absolute())
+                // The variables hold POSIX paths: absolute means a leading `/`. `has_root` says
+                // that on every host, where `is_absolute` would also want a drive on Windows.
+                .filter(|path| path.has_root())
                 .map_or_else(|| home.join(default), Path::to_path_buf)
         };
         XdgDirs {
