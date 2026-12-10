@@ -346,9 +346,9 @@ enum Reply {
     Failed,
 }
 
-/// The reply of a helper that exited with `code` (`None` for a signal) after printing `stdout`.
-/// Only exit code 0 and exactly one known token line answer, so a helper that dies after printing
-/// `confirm`, or prints anything more, does not confirm.
+/// The reply of a helper that exited with `code` (`None` for a signal) after printing `stdout`,
+/// the first line the parent read. Only exit code 0 and a line that is exactly one known token
+/// answer, so a helper that dies or fails after printing `confirm` does not confirm.
 #[cfg(any(feature = "gtk", test))]
 fn parse_reply(code: Option<i32>, stdout: &[u8]) -> Reply {
     match code {
