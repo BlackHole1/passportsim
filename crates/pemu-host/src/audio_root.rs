@@ -161,7 +161,7 @@ mod tests {
         assert_eq!(root.read("inside.wav").expect("inside").samples, [1, -2, 3]);
     }
 
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn a_directory_or_a_fifo_is_not_a_regular_file() {
         let (_, root) = layout("nonregular");

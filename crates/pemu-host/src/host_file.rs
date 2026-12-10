@@ -71,7 +71,7 @@ mod tests {
         assert_eq!(read_regular(&dir, 16), Err(Refused), "a directory");
     }
 
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn a_symlink_at_the_checked_path_and_a_fifo_are_refused_without_blocking() {
         let dir = temp("nofollow");
@@ -87,7 +87,7 @@ mod tests {
         assert_eq!(read_regular(&fifo, 16), Err(Refused));
     }
 
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn a_path_swapped_after_the_check_is_refused() {
         let dir = temp("swap");

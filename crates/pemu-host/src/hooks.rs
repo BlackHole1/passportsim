@@ -678,7 +678,7 @@ mod tests {
     }
 
     /// Made with `mkfifo(3)` in process, never a spawned `mkfifo`.
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn a_fifo_named_like_a_scenario_is_refused_without_blocking() {
         let root = temp("fifo");
@@ -713,7 +713,7 @@ mod tests {
         std::fs::remove_dir_all(dir.parent().expect("temp")).ok();
     }
 
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[test]
     fn scenario_files_are_read_only_under_the_roots_and_links_do_not_escape() {
         let root = temp("roots");

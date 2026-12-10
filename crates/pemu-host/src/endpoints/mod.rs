@@ -9,7 +9,7 @@ pub mod hci;
 pub mod live;
 // A pty is POSIX-only: Windows reaches the endpoint over TCP, and `rfc2217://` covers tools that
 // want a port.
-#[cfg(unix)]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod pty;
 pub mod rfc2217;
 pub mod slip;
@@ -49,7 +49,7 @@ impl Driver {
 
 struct Open {
     tcp: Option<TcpEndpoint>,
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     pty: Option<pty::PtyEndpoint>,
     auto_download: bool,
     driver: Driver,
@@ -59,7 +59,7 @@ impl Open {
     fn info(&self) -> EndpointInfo {
         let link = self.driver.link();
         let status = self.tcp.as_ref().map(TcpEndpoint::status);
-        #[cfg(unix)]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         let (pty_path, pty_limitation) = match &self.pty {
             Some(p) => (
                 Some(p.path().display().to_string()),
@@ -67,7 +67,7 @@ impl Open {
             ),
             None => (None, None),
         };
-        #[cfg(not(unix))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let (pty_path, pty_limitation) = (None, None);
         EndpointInfo {
             tcp_port: self.tcp.as_ref().map(TcpEndpoint::port),
@@ -93,7 +93,7 @@ impl Open {
     fn close(self) -> Closed {
         let Open {
             tcp,
-            #[cfg(unix)]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             pty,
             driver,
             ..
@@ -101,7 +101,7 @@ impl Open {
         if let Some(t) = tcp {
             t.close();
         }
-        #[cfg(unix)]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         if let Some(p) = pty {
             p.close();
         }
@@ -150,7 +150,7 @@ impl HostEndpoints {
             } else {
                 None
             };
-        #[cfg(unix)]
+        #[cfg(any(target_os = "macos", target_os = "linux"))]
         let pty = if args.pty {
             match pty::PtyEndpoint::open(Arc::clone(link)) {
                 Ok(p) => Some(p),
@@ -165,15 +165,15 @@ impl HostEndpoints {
         } else {
             None
         };
-        #[cfg(not(unix))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let pty = ();
         Ok((tcp, pty))
     }
 }
 
-#[cfg(unix)]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 type OptPty = Option<pty::PtyEndpoint>;
-#[cfg(not(unix))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 type OptPty = ();
 
 impl EndpointHost for HostEndpoints {
@@ -222,7 +222,7 @@ impl EndpointHost for HostEndpoints {
             Err(error) => {
                 let closed = Open {
                     tcp: None,
-                    #[cfg(unix)]
+                    #[cfg(any(target_os = "macos", target_os = "linux"))]
                     pty: None,
                     auto_download: false,
                     driver,
@@ -234,11 +234,11 @@ impl EndpointHost for HostEndpoints {
                 }));
             }
         };
-        #[cfg(not(unix))]
+        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
         let () = pty;
         let open = Open {
             tcp,
-            #[cfg(unix)]
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
             pty,
             auto_download: args.auto_download,
             driver,

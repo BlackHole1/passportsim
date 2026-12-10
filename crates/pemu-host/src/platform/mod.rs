@@ -27,7 +27,7 @@ pub mod macos;
 pub mod serial;
 // The services macOS and Linux share: owner-only mode bits, the detached spawn, the shutdown
 // signals and console detection.
-#[cfg(unix)]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub mod unix;
 #[cfg(windows)]
 pub mod windows;
@@ -134,11 +134,11 @@ pub fn open_regular_no_follow(path: &Path, expected: &std::fs::Metadata) -> io::
     if !expected.file_type().is_file() {
         return Err(refused());
     }
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     let file = unix::open_read_no_follow(path, expected)?;
     #[cfg(windows)]
     let file = windows::open_read_no_follow(path, expected)?;
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     let file = File::open(path)?;
     let opened = file.metadata()?;
     if !opened.file_type().is_file() || opened.len() != expected.len() {
@@ -178,7 +178,7 @@ pub fn listen_loopback(addr: &std::net::SocketAddr) -> io::Result<std::net::TcpL
     }
 }
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 const UNSUPPORTED_HOST: &str =
     "the platform services are defined for macOS, Linux and Windows only";
 
@@ -397,7 +397,7 @@ pub trait Dialog: Send + Sync {
 /// reason as [`PlatformError::Unsupported`], so callers fall through to the next confirmation path.
 /// The decision is a parameter so a test can gate out a panicking dialog raiser on a host that has
 /// a desktop. macOS and Linux use it; Windows checks session 0 inside its own dialog call.
-#[cfg(unix)]
+#[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(crate) fn gated_on_availability(
     availability: DialogAvailability,
     raise: impl FnOnce() -> Result<Confirmation, PlatformError>,
@@ -546,7 +546,7 @@ pub fn host() -> &'static dyn Host {
     {
         &windows::Windows
     }
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     {
         &UnsupportedHost
     }
@@ -556,7 +556,7 @@ pub fn host() -> &'static dyn Host {
 /// Linux; on Windows the owner SID is the token's user or default owner. Any other host answers
 /// `false`.
 pub fn owned_by_current_user(path: &Path) -> bool {
-    #[cfg(unix)]
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     {
         unix::owned_by_current_user(path)
     }
@@ -564,7 +564,7 @@ pub fn owned_by_current_user(path: &Path) -> bool {
     {
         windows::acl::owned_by_current_user(path)
     }
-    #[cfg(not(any(unix, windows)))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     {
         let _ = path;
         false
@@ -620,10 +620,10 @@ pub fn qos_report(answer: Result<QosClass, PlatformError>) -> &'static str {
 
 /// The services of a host that is none of macOS, Linux or Windows: every call refuses, so `cargo
 /// check` there reports one honest error instead of failing to compile.
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 struct UnsupportedHost;
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl Host for UnsupportedHost {
     fn owner_only(&self) -> &dyn OwnerOnly {
         self
@@ -656,7 +656,7 @@ impl Host for UnsupportedHost {
 
 /// A host without QoS classes: the request is a no-op and reads [`QosClass::None`], since a machine
 /// thread must still run.
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl ThreadQos for UnsupportedHost {
     fn request_interactive(&self) -> Result<QosClass, PlatformError> {
         Ok(QosClass::None)
@@ -667,14 +667,14 @@ impl ThreadQos for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl DaemonSpawn for UnsupportedHost {
     fn spawn_detached(&self, _command: &mut Command) -> Result<DetachedChild, PlatformError> {
         Err(PlatformError::Unsupported(UNSUPPORTED_HOST))
     }
 }
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl Signals for UnsupportedHost {
     fn shutdown_signals(&self) -> &'static [ShutdownSignal] {
         &[]
@@ -685,7 +685,7 @@ impl Signals for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl Console for UnsupportedHost {
     /// Never interactive: without console detection no one-time code may be printed.
     fn is_interactive(&self) -> bool {
@@ -693,7 +693,7 @@ impl Console for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl Dialog for UnsupportedHost {
     fn availability(&self) -> DialogAvailability {
         DialogAvailability::Unavailable(UNSUPPORTED_HOST)
@@ -704,14 +704,14 @@ impl Dialog for UnsupportedHost {
     }
 }
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl CrashReports for UnsupportedHost {
     fn opt_out(&self) -> Result<CrashReportOptOut, PlatformError> {
         Err(PlatformError::Unsupported(UNSUPPORTED_HOST))
     }
 }
 
-#[cfg(not(any(unix, windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 impl OwnerOnly for UnsupportedHost {
     fn create_dir(&self, _path: &Path) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported(UNSUPPORTED_HOST))
