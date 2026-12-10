@@ -5,9 +5,9 @@ name: Release
 # as that version, tags the commit, publishes a GitHub Release with generated notes, the archives,
 # the Linux .deb files, the udev rule, an Arch PKGBUILD and their SHA-256 sums, then deploys the
 # released web bundle. Nothing is committed: the version is applied inside each runner by
-# `cargo xtask package --version`. The Windows package takes the wasm core and the demo from the
-# macOS package (`--payload-from`), so both carry one payload; the Linux packages carry their own,
-# built by linux-packages.yml in a Debian 12 container, so they need glibc 2.34 or newer.
+# `cargo xtask package --version`. The Windows and Linux packages take the wasm core and the demo
+# from the macOS package (`--payload-from`), so all of them carry one payload; the Linux packages
+# are built by linux-packages.yml in a Debian 12 container, so they need glibc 2.34 or newer.
 # The repository variable DEB_MAINTAINER (`Name <email>`) names the .deb and PKGBUILD maintainer.
 
 on:
@@ -180,10 +180,11 @@ jobs:
 
   linux:
     name: Package Linux
-    needs: version
+    needs: [version, macos]
     uses: ./.github/workflows/linux-packages.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      payload-artifact: package-macos
 
   release:
     name: Tag and publish the GitHub Release

@@ -235,7 +235,7 @@ cargo run -q -p xtask -- package --target x86_64-pc-windows-msvc --payload-from 
 
 它写出与第 1 节相同的四项输出，压缩包为 `.zip` 格式。可执行文件静态链接 C 运行时，因此运行它的机器无需安装任何东西；它还声明了长路径支持和 UTF-8 代码页。任一检查未通过时打包失败，两项检查结果都记录在 `receipt.json` 的 `windows` 部分。
 
-**两种主机使用同一份 payload。** 演示固件只存在于 macOS 构建主机上，而 wasm 核心的字节在不同主机上会不同。`--payload-from` 从同一提交的 macOS 发布包中取出这两者，校验演示固件，自行构建其余部分，并且只有在整个 payload 与 macOS 发布包逐个文件一致时才打包；此时两份回执的 `payload.sha256` 相同。不使用该参数时，Windows 发布包使用自己的 wasm 核心，且不含演示固件。没有面向 Windows on Arm 的发布包。
+**两种主机使用同一份 payload。** 演示固件只存在于 macOS 构建主机上，而 wasm 核心的字节在不同主机上会不同。`--payload-from` 从同一提交的 macOS 发布包中取出这两者，校验演示固件，自行构建其余部分，并且只有在整个 payload 与 macOS 发布包逐个文件一致时才打包；此时两份回执的 `payload.sha256` 相同。不使用该参数时，Windows 发布包使用自己的 wasm 核心，且不含演示固件。发布时的 Linux 发布包也以同样方式构建，因此同一次发布的所有发布包都带同一份 payload。没有面向 Windows on Arm 的发布包。
 
 **在 Windows 上首次启动。** `.exe` 没有签名，SmartScreen 会显示“Windows 已保护你的电脑”：点击**更多信息**，再点击**仍要运行**。也可以在 PowerShell 中清除下载标记：
 

@@ -328,7 +328,8 @@ octets du cœur wasm diffèrent d'un hôte à l'autre. `--payload-from` prend le
 macOS du même commit, vérifie la démo, construit le reste et refuse de continuer si le payload
 complet ne correspond pas, fichier par fichier, à celui du paquet macOS ; les deux reçus portent
 alors le même `payload.sha256`. Sans cette option, le paquet Windows a son propre cœur wasm et pas
-de démo. Il n'existe pas de paquet pour Windows on Arm.
+de démo. Une release construit ses paquets Linux de la même façon, si bien que tous les paquets
+d'une release portent le même payload. Il n'existe pas de paquet pour Windows on Arm.
 
 **Premier lancement sous Windows.** Le `.exe` n'est pas signé : SmartScreen affiche « Windows a
 protégé votre ordinateur ». Choisissez **Informations complémentaires**, puis **Exécuter quand

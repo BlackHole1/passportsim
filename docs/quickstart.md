@@ -332,7 +332,8 @@ in the `windows` block of `receipt.json`.
 bytes differ between hosts. `--payload-from` takes both from a macOS package of the same commit,
 checks the demo, builds the rest, and refuses unless the whole payload matches the macOS package
 file for file; both receipts then carry the same `payload.sha256`. Without it, the Windows package
-has its own wasm core and no demo. There is no Windows on Arm package.
+has its own wasm core and no demo. A release builds its Linux packages the same way, so every
+package of a release carries one payload. There is no Windows on Arm package.
 
 **First launch on Windows.** The `.exe` is not signed, so SmartScreen shows "Windows protected your
 PC": choose **More info**, then **Run anyway**. Or clear the download mark in PowerShell:
