@@ -21,6 +21,18 @@ compile_error!(
      without it and use the pure planner, which returns E_HOST_UNSUPPORTED for a real-device flash"
 );
 
+// The Linux arm declares `fcntl.h` and `ioctl` numbers by hand (`exec/linux.rs`), which hold for
+// x86_64 and aarch64 only.
+#[cfg(all(
+    feature = "device",
+    target_os = "linux",
+    not(any(target_arch = "x86_64", target_arch = "aarch64"))
+))]
+compile_error!(
+    "feature `device` supports Linux on x86_64 and aarch64 only: the port's fcntl.h and ioctl \
+     constants are declared for these two architectures"
+);
+
 // `cargo xtask layering` exempts the `device` feature from the core-crate API rules, but
 // clippy.toml cannot be scoped to a feature, so the module allows its two lints here.
 #[cfg(feature = "device")]

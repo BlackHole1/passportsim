@@ -1,8 +1,9 @@
 //! The Linux half of [`super`]: the CDC-ACM port read with its modem-control reset pulse.
 //!
 //! The private-file modes come from [`super::unix`], which macOS shares. The ioctl numbers and
-//! `fcntl` flags below are the same for x86_64 and aarch64 (`asm-generic`), and `struct termios`
-//! stays opaque: only glibc touches its layout, which differs from macOS.
+//! `fcntl` flags below are the same for x86_64 and aarch64 (`asm-generic`), the only Linux
+//! architectures the crate root admits, and `struct termios` stays opaque: only glibc touches its
+//! layout, which differs from macOS.
 
 use std::fs;
 use std::os::unix::fs::OpenOptionsExt as _;

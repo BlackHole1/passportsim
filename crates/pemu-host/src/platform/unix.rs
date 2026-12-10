@@ -28,11 +28,12 @@ pub const FOREIGN_BITS: u32 = 0o077;
 /// A symlink planted at `<runtime role>/serve.json` would otherwise redirect the daemon token, and
 /// the read check, which follows links, would pass the same user's 0600 target.
 ///
-/// aarch64 overrides the asm-generic value (`arch/arm64/include/uapi/asm/fcntl.h`: `0100000`), while
-/// x86_64 keeps `0040000`. Every other Linux arch follows asm-generic.
+/// aarch64 has its own value (`arch/arm64/include/uapi/asm/fcntl.h`: `0100000`); x86_64 keeps the
+/// asm-generic `0400000`. Other architectures differ again (on arm `0400000` is `O_LARGEFILE`), so
+/// the crate root refuses any Linux arch but these two at build time.
 #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
 const O_NOFOLLOW: i32 = 0o100_000;
-#[cfg(all(target_os = "linux", not(target_arch = "aarch64")))]
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const O_NOFOLLOW: i32 = 0o400_000;
 /// The BSD-derived systems std supports keep `sys/fcntl.h`'s value.
 #[cfg(not(target_os = "linux"))]
