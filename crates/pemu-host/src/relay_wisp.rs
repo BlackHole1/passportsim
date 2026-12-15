@@ -573,6 +573,20 @@ mod tests {
         NetRoute { port, host_port }
     }
 
+    /// A loopback listener on a port no bridge is denied. The deny set is process-wide and never
+    /// shrinks, so a port another test's listener held and gave back may come round again; rejected
+    /// listeners stay open until a fit is found, so the OS cannot hand the same port back.
+    fn listen() -> TcpListener {
+        let mut denied = Vec::new();
+        loop {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            if !is_denied(listener.local_addr().unwrap().port()) {
+                return listener;
+            }
+            denied.push(listener);
+        }
+    }
+
     fn decoded(packets: Vec<Vec<u8>>) -> Vec<(u8, u32, Vec<u8>)> {
         packets
             .iter()
@@ -640,7 +654,7 @@ mod tests {
 
     #[test]
     fn a_stream_carries_both_directions_over_a_loopback_socket() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = listen();
         let port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
             let (mut sock, _) = listener.accept().unwrap();
@@ -680,7 +694,7 @@ mod tests {
     #[test]
     fn a_refused_connect_and_a_blocked_one_close_with_their_reasons() {
         let port = {
-            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let l = listen();
             l.local_addr().unwrap().port()
         };
         let mut s = WispServer::new(&[route(80, port)]);
@@ -809,7 +823,7 @@ mod tests {
 
     #[test]
     fn a_relay_socket_carries_a_stream_to_a_host_server() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let listener = listen();
         let host_port = listener.local_addr().unwrap().port();
         let server = std::thread::spawn(move || {
             let (mut sock, _) = listener.accept().unwrap();
